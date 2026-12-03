@@ -11,6 +11,12 @@ create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 $$;
 grant execute on function auth.uid() to anon, authenticated;
--- Tiru default privileges Supabase: anon & authenticated dapat ALL di tabel public baru
+-- Dua mode (dipilih run.sh lewat -v legacy_grants=true|false):
+--  true  = project Supabase lama: tabel baru di public otomatis GRANT ALL ke anon & authenticated
+--  false = project Supabase baru: TIDAK ada grant otomatis → migration wajib GRANT sendiri
+\if :legacy_grants
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant execute on functions to anon, authenticated;
+\else
+alter default privileges in schema public revoke execute on functions from public;
+\endif

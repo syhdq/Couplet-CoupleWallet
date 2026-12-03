@@ -21,8 +21,17 @@ export function useProfile() {
   return useQuery({
     queryKey: ['profile', uid],
     enabled: !!uid,
-    queryFn: async () =>
-      unwrap(await supabase.from('profiles').select('*').eq('id', uid!).single()) as Profile,
+    queryFn: async () => {
+      const read = async () =>
+        unwrap(await supabase.from('profiles').select('*').eq('id', uid!).maybeSingle()) as Profile | null;
+      const existing = await read();
+      if (existing) return existing;
+      // Akun dibuat sebelum database disiapkan → buat profil + dompet pribadi sekarang
+      unwrap(await supabase.rpc('ensure_my_profile'));
+      const created = await read();
+      if (!created) throw new Error('profile_missing');
+      return created;
+    },
   });
 }
 

@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 
 import { colors } from '@/theme/tokens';
 
-export const unstable_settings = { initialRouteName: 'profile' };
+export const unstable_settings = { anchor: 'profile' };
 
 export default function OnboardingLayout() {
   return (

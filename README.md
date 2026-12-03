@@ -22,6 +22,7 @@ Dashboard → **SQL Editor** → New query → tempel isi file berikut **berurut
 1. `supabase/migrations/20261203000001_init.sql`
 2. `supabase/migrations/20261203000002_categories.sql`
 3. `supabase/migrations/20261203000003_ai_usage.sql`
+4. `supabase/migrations/20261203000004_ensure_profile.sql`
 
 **Opsi B — Supabase CLI:**
 ```bash
@@ -80,7 +81,13 @@ Lalu tekan **`i`** (iOS Simulator) atau **`a`** (Android Emulator). Expo Go akan
 
 ---
 
-## 4. Pengujian
+## 4. Kalau ada masalah
+
+- **"Failed to download remote update" di Expo Go** → HP tidak bisa menjangkau Mac. Sambungkan Mac ke hotspot HP, lalu `npx expo start -c`. Atau `npx expo start --tunnel`.
+- **"ConfigError: package.json does not exist"** → Terminal belum di folder proyek: `cd ~/couplet` dulu.
+- **"Gagal memuat data"** → baca baris *Detail* di layar. Umumnya migration belum dijalankan semua (lihat langkah 1b).
+
+## 5. Pengujian
 
 ```bash
 npm test             # unit test parser + Safe-to-Spend (vitest)
@@ -92,7 +99,7 @@ npm run typecheck && npx eslint .
 npm run test:db      # uji privasi RLS di Postgres lokal (set PGHOST/PGPORT/PGUSER)
 ```
 
-## 5. Struktur
+## 6. Struktur
 
 ```
 src/app/            layar (Expo Router): (auth) · (onboarding) · (tabs) · quick-add · settings

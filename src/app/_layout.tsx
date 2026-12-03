@@ -11,10 +11,10 @@ import { View } from 'react-native';
 
 import { Button, Txt } from '@/components/ui';
 import { useCouple, useProfile, useRealtimeSync } from '@/features/data';
-import { friendlyError } from '@/features/errors';
+import { friendlyError, rawError } from '@/features/errors';
 import { queryClient } from '@/features/queryClient';
 import { SessionProvider, useSession } from '@/features/session';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { colors, space } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
@@ -56,8 +56,10 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
     return (
       <Centered>
         <Txt variant="title">Gagal memuat data 😕</Txt>
-        <Txt variant="body" color={colors.muted} style={{ textAlign: 'center' }}>{friendlyError(loadError)}</Txt>
+        <Txt variant="body" color={colors.inkSoft} style={{ textAlign: 'center' }}>{friendlyError(loadError)}</Txt>
+        <Txt variant="caption" selectable style={{ textAlign: 'center' }}>Detail: {rawError(loadError)}</Txt>
         <Button title="Coba lagi" onPress={() => { profile.refetch(); couple.refetch(); }} />
+        <Button title="Keluar" variant="ghost" onPress={() => supabase.auth.signOut()} />
       </Centered>
     );
   }

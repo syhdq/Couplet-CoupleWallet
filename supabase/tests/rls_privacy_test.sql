@@ -99,6 +99,20 @@ exception when raise_exception then
   else raise; end if;
 end $$;
 
+-- D mendaftar "sebelum migration": profil & dompetnya tidak ada → ensure_my_profile memperbaiki
+reset role;
+insert into auth.users (id, raw_user_meta_data) values ('dddddddd-0000-0000-0000-000000000004', '{"display_name":"Telat"}');
+delete from public.profiles where id = 'dddddddd-0000-0000-0000-000000000004';  -- cascade ke dompet
+set role authenticated;
+select pg_temp.as_user('dddddddd-0000-0000-0000-000000000004');
+select pg_temp.check((select count(*) from public.profiles) = 0, 'D awalnya tidak punya profil');
+select public.ensure_my_profile();
+select public.ensure_my_profile();  -- idempotent
+select pg_temp.check((select display_name from public.profiles) = 'Telat', 'ensure_my_profile membuat profil D dari metadata');
+select pg_temp.check((select count(*) from public.wallets where type = 'private') = 1, 'ensure_my_profile membuat tepat 1 dompet pribadi');
+select pg_temp.check((select count(*) from public.transactions) = 0, 'D tetap tidak melihat transaksi orang lain');
+select pg_temp.as_user('cccccccc-0000-0000-0000-000000000003');
+
 -- Rate limit AI: hitungan per user, tabelnya tidak bisa dibaca langsung
 select public.bump_ai_usage();
 select pg_temp.check(public.bump_ai_usage() = 2, 'bump_ai_usage menghitung per user per hari');

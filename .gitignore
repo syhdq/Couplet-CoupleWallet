@@ -41,3 +41,10 @@ example
 # generated native folders
 /ios
 /android
+
+# env (salin dari .env.example)
+.env
+
+# deno
+supabase/functions/**/deno.lock
+supabase/.temp/

@@ -1,0 +1,349 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
+import { useRef, useState } from 'react';
+import {
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  type ScrollViewInstance,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Txt } from '@/components/ui';
+import { mergeParse, parseWithAi } from '@/features/ai';
+import { useAddTransaction, useDeleteTransaction, useProfile, useWallets, walletLabel } from '@/features/data';
+import { friendlyError } from '@/features/errors';
+import type { WalletType } from '@/features/types';
+import { digitsToNumber, formatRupiah } from '@/lib/money';
+import { CATEGORIES, getCategory } from '@/parser/categories';
+import { parseQuickInput, type ParsedInput } from '@/parser/parseQuickInput';
+import { colors, fonts, radius, shadow, space, walletColor } from '@/theme/tokens';
+
+type Draft = {
+  id: string;
+  raw: string;
+  parsed: ParsedInput;
+  aiLoading: boolean;
+  touched: boolean;           // user sudah mengubah manual → jangan ditimpa AI
+  saving: WalletType | null;
+  saved: { wallet: WalletType; txId: string } | null;
+  error: string | null;
+};
+
+const SUGGESTIONS = ['kopi kenangan 35rb', 'beli galon 22rb', 'makan siang 30rb', 'bensin 50rb', 'gajian 8jt'];
+const haptic = (kind: 'success' | 'light') => {
+  if (Platform.OS === 'web') return;
+  if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+};
+
+export default function QuickAdd() {
+  const profile = useProfile();
+  const wallets = useWallets();
+  const add = useAddTransaction();
+  const del = useDeleteTransaction();
+  const [text, setText] = useState('');
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const seq = useRef(0);
+
+  const patch = (id: string, p: Partial<Draft> | ((d: Draft) => Partial<Draft>)) =>
+    setDrafts((ds) => ds.map((d) => (d.id === id ? { ...d, ...(typeof p === 'function' ? p(d) : p) } : d)));
+
+  const submit = (value = text) => {
+    const raw = value.trim();
+    if (!raw) return;
+    const parsed = parseQuickInput(raw);
+    const id = String(++seq.current);
+    const needsAi = parsed.confidence === 'low' && /[a-z]/i.test(raw);
+    setDrafts((ds) => [...ds, { id, raw, parsed, aiLoading: needsAi, touched: false, saving: null, saved: null, error: null }]);
+    setText('');
+    setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
+    if (needsAi) {
+      parseWithAi(raw).then((ai) =>
+        patch(id, (d) => (d.touched || d.saved ? { aiLoading: false } : { aiLoading: false, parsed: mergeParse(d.parsed, ai) })),
+      );
+    }
+  };
+
+  const save = (d: Draft, wallet: WalletType) => {
+    const w = wallet === 'shared' ? wallets.data?.shared : wallets.data?.private;
+    if (!w || !d.parsed.amount) return;
+    patch(d.id, { saving: wallet, error: null });
+    add.mutate(
+      {
+        wallet_id: w.id,
+        amount: d.parsed.amount,
+        kind: d.parsed.kind,
+        category_slug: d.parsed.categorySlug,
+        note: d.parsed.note || getCategory(d.parsed.categorySlug).name,
+        raw_input: d.raw,
+        source: 'chat',
+      },
+      {
+        onSuccess: (tx) => {
+          haptic('success');
+          patch(d.id, { saving: null, saved: { wallet, txId: tx.id } });
+        },
+        onError: (e) => patch(d.id, { saving: null, error: friendlyError(e) }),
+      },
+    );
+  };
+
+  const undo = (d: Draft) => {
+    if (!d.saved) return;
+    del.mutate(d.saved.txId, { onSuccess: () => patch(d.id, { saved: null }) });
+  };
+
+  const defaultWallet: WalletType = profile.data?.default_wallet ?? 'shared';
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        <View>
+          <Txt variant="heading">Catat cepat ✍️</Txt>
+          <Txt variant="caption">Ketik seperti chat. Satu tap untuk simpan.</Txt>
+        </View>
+        <Pressable onPress={() => router.back()} hitSlop={12} style={styles.close} accessibilityLabel="Tutup">
+          <Ionicons name="close" size={22} color={colors.ink} />
+        </Pressable>
+      </View>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={8}>
+        <ScrollView
+          ref={scroll}
+          contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1, justifyContent: 'flex-end' }}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+          <BotBubble>
+            Hai! Mau catat apa? Contoh: <Text style={{ fontFamily: fonts.bold }}>“kopi kenangan 35rb”</Text> atau{' '}
+            <Text style={{ fontFamily: fonts.bold }}>“beli galon 22rb pribadi”</Text>.
+          </BotBubble>
+          {drafts.map((d) => (
+            <View key={d.id} style={{ gap: space.sm }}>
+              <View style={styles.userBubble}>
+                <Txt color="#fff">{d.raw}</Txt>
+              </View>
+              <DraftCard
+                draft={d}
+                defaultWallet={d.parsed.walletHint ?? defaultWallet}
+                onChange={(p) => patch(d.id, (cur) => ({ touched: true, parsed: { ...cur.parsed, ...p } }))}
+                onSave={(w) => save(d, w)}
+                onUndo={() => undo(d)}
+              />
+            </View>
+          ))}
+        </ScrollView>
+
+        {drafts.length === 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always"
+            contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm }}>
+            {SUGGESTIONS.map((s) => (
+              <Pressable key={s} onPress={() => submit(s)} style={styles.suggestion}>
+                <Txt variant="label">{s}</Txt>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : null}
+
+        <View style={styles.inputBar}>
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            placeholder="mis. kopi kenangan 35rb"
+            placeholderTextColor={colors.muted}
+            style={styles.input}
+            autoFocus
+            returnKeyType="send"
+            submitBehavior="submit"
+            onSubmitEditing={() => submit()}
+            autoCorrect={false}
+          />
+          <Pressable onPress={() => submit()} disabled={!text.trim()} style={[styles.send, !text.trim() && { opacity: 0.35 }]}
+            accessibilityLabel="Kirim">
+            <Ionicons name="arrow-up" size={22} color="#fff" />
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+function BotBubble({ children }: { children: React.ReactNode }) {
+  return (
+    <View style={styles.botBubble}>
+      <Txt style={{ lineHeight: 21 }}>{children}</Txt>
+    </View>
+  );
+}
+
+function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
+  draft: Draft;
+  defaultWallet: WalletType;
+  onChange: (p: Partial<ParsedInput>) => void;
+  onSave: (w: WalletType) => void;
+  onUndo: () => void;
+}) {
+  const [pickCategory, setPickCategory] = useState(false);
+  const [editAmount, setEditAmount] = useState(false);
+  const { parsed } = draft;
+  const cat = getCategory(parsed.categorySlug);
+
+  if (draft.saved) {
+    const c = walletColor(draft.saved.wallet);
+    return (
+      <View style={[styles.savedCard, { backgroundColor: c.bg }]}>
+        <Text style={{ fontSize: 18 }}>✅</Text>
+        <View style={{ flex: 1 }}>
+          <Txt variant="label" color={c.fg}>Tersimpan di {walletLabel(draft.saved.wallet)}</Txt>
+          <Txt variant="caption">{cat.emoji} {parsed.note || cat.name} · {formatRupiah(parsed.amount ?? 0)}</Txt>
+        </View>
+        <Pressable onPress={onUndo} hitSlop={10}><Txt variant="label" color={colors.muted}>Batalkan</Txt></Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.card}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <Pressable onPress={() => setPickCategory((v) => !v)} style={[styles.catIcon, { backgroundColor: cat.color + '22' }]}
+          accessibilityLabel="Ganti kategori">
+          <Text style={{ fontSize: 26 }}>{cat.emoji}</Text>
+        </Pressable>
+        <View style={{ flex: 1, gap: 2 }}>
+          <TextInput
+            value={parsed.note}
+            onChangeText={(note) => onChange({ note })}
+            placeholder={cat.name}
+            placeholderTextColor={colors.muted}
+            style={styles.noteInput}
+          />
+          <Pressable onPress={() => setPickCategory((v) => !v)} hitSlop={6} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            <Txt variant="caption" color={cat.color}>{cat.name} ▾</Txt>
+            {draft.aiLoading ? (
+              <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color={colors.muted} />
+                <Txt variant="caption">✨ memahami…</Txt>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
+        <Pressable
+          onPress={() => onChange({ kind: parsed.kind === 'expense' ? 'income' : 'expense', categorySlug: parsed.kind === 'expense' ? 'pemasukan' : parsed.categorySlug === 'pemasukan' ? 'lainnya' : parsed.categorySlug })}
+          style={[styles.kindChip, parsed.kind === 'income' && { backgroundColor: colors.successSoft }]}>
+          <Txt variant="caption" color={parsed.kind === 'income' ? colors.success : colors.inkSoft}>
+            {parsed.kind === 'income' ? 'Pemasukan' : 'Pengeluaran'}
+          </Txt>
+        </Pressable>
+      </View>
+
+      {pickCategory ? (
+        <View style={styles.catGrid}>
+          {CATEGORIES.map((c) => (
+            <Pressable key={c.slug}
+              onPress={() => { onChange({ categorySlug: c.slug, kind: c.slug === 'pemasukan' ? 'income' : 'expense' }); setPickCategory(false); }}
+              style={[styles.catChip, c.slug === parsed.categorySlug && { borderColor: c.color, backgroundColor: c.color + '18' }]}>
+              <Txt variant="caption" color={colors.ink}>{c.emoji} {c.name}</Txt>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {editAmount || parsed.amount === null ? (
+        <View style={styles.amountEdit}>
+          <Txt variant="title" color={colors.muted}>Rp</Txt>
+          <TextInput
+            autoFocus={editAmount}
+            keyboardType="number-pad"
+            value={parsed.amount ? String(parsed.amount) : ''}
+            onChangeText={(t) => onChange({ amount: digitsToNumber(t) || null, assumedThousands: false })}
+            onBlur={() => setEditAmount(false)}
+            placeholder="Berapa?"
+            placeholderTextColor={colors.muted}
+            style={styles.amountInput}
+          />
+        </View>
+      ) : (
+        <Pressable onPress={() => setEditAmount(true)} accessibilityLabel="Ubah nominal">
+          <Txt variant="display" style={{ fontSize: 32 }} color={parsed.kind === 'income' ? colors.success : colors.ink}>
+            {formatRupiah(parsed.amount)}
+          </Txt>
+          {parsed.assumedThousands ? (
+            <Txt variant="caption" color={colors.shared}>Maksudnya {formatRupiah(parsed.amount)}? Ketuk untuk ubah.</Txt>
+          ) : null}
+        </Pressable>
+      )}
+
+      {draft.error ? <Txt variant="caption" color={colors.danger}>{draft.error}</Txt> : null}
+
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        {(['shared', 'private'] as const).map((w) => {
+          const c = walletColor(w);
+          const primary = w === defaultWallet;
+          return (
+            <Pressable
+              key={w}
+              disabled={!parsed.amount || !!draft.saving}
+              onPress={() => onSave(w)}
+              style={({ pressed }) => [
+                styles.walletBtn,
+                primary ? { backgroundColor: c.fg } : { backgroundColor: c.bg },
+                (!parsed.amount) && { opacity: 0.4 },
+                pressed && { transform: [{ scale: 0.97 }] },
+              ]}>
+              {draft.saving === w ? (
+                <ActivityIndicator color={primary ? '#fff' : c.fg} />
+              ) : (
+                <Txt variant="heading" style={{ fontSize: 15 }} color={primary ? '#fff' : c.fg}>
+                  {w === 'shared' ? '💑 Bersama' : '🔒 Pribadi'}
+                </Txt>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: space.lg, paddingVertical: space.md,
+  },
+  close: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  botBubble: {
+    alignSelf: 'flex-start', maxWidth: '88%', backgroundColor: colors.surface, padding: space.md + 2,
+    borderRadius: radius.lg, borderBottomLeftRadius: 6, ...shadow.card,
+  },
+  userBubble: {
+    alignSelf: 'flex-end', maxWidth: '80%', backgroundColor: colors.ink, paddingHorizontal: space.lg,
+    paddingVertical: space.md, borderRadius: radius.lg, borderBottomRightRadius: 6,
+  },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md, ...shadow.card },
+  savedCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg, padding: space.md + 2 },
+  catIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  noteInput: { fontFamily: fonts.bold, fontSize: 17, color: colors.ink, padding: 0 },
+  kindChip: { backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 6 },
+  catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  catChip: {
+    borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1.5,
+    borderColor: colors.border, backgroundColor: colors.surface,
+  },
+  amountEdit: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  amountInput: { flex: 1, fontFamily: fonts.extrabold, fontSize: 30, color: colors.ink, padding: 0 },
+  walletBtn: { flex: 1, height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  suggestion: {
+    backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9,
+    borderWidth: 1, borderColor: colors.border,
+  },
+  inputBar: {
+    flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg,
+    paddingVertical: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border,
+    backgroundColor: colors.bg,
+  },
+  input: {
+    flex: 1, height: 50, borderRadius: radius.pill, backgroundColor: colors.surface, paddingHorizontal: space.lg,
+    fontFamily: fonts.medium, fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.border,
+  },
+  send: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.shared, alignItems: 'center', justifyContent: 'center' },
+});

@@ -1,56 +1,108 @@
-# Welcome to your Expo app 👋
+# Couplet 💑 — Expense Wallet for Couple
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Dompet pengeluaran untuk berdua: **Dompet Bersama** yang sinkron real-time dan **Dompet Pribadi** yang 100% privat (dijamin Row Level Security di database).
 
-## Get started
+Stack: Expo SDK 58 (React Native + TypeScript + Expo Router) · Supabase (Auth, Postgres + RLS, Realtime, Edge Functions) · Gemini Flash (via Edge Function, key tidak pernah ada di app).
 
-1. Install dependencies
+Arsitektur lengkap: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
-   ```bash
-   npm install
-   ```
+---
 
-2. Start the app
+## 1. Setup Supabase (sekali saja)
 
-   ```bash
-   npx expo start
-   ```
+### a. Matikan konfirmasi email (untuk MVP)
+Dashboard Supabase → **Authentication → Sign In / Providers → Email** → matikan **Confirm email** → Save.
+(Supaya bisa langsung masuk setelah daftar. Aktifkan lagi sebelum rilis publik.)
 
-In the output, you'll find options to open the app in a
+### b. Jalankan migration database
+Pilih salah satu:
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+**Opsi A — tanpa install apa pun (paling cepat):**
+Dashboard → **SQL Editor** → New query → tempel isi file berikut **berurutan**, klik **Run** untuk masing-masing:
+1. `supabase/migrations/20261203000001_init.sql`
+2. `supabase/migrations/20261203000002_categories.sql`
+3. `supabase/migrations/20261203000003_ai_usage.sql`
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
+**Opsi B — Supabase CLI:**
 ```bash
-npm run reset-project
+npx supabase login
+```
+```bash
+npx supabase link --project-ref mvarkdkvxlfxmssfgtfb
+```
+```bash
+npx supabase db push
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+### c. Deploy AI parser (Gemini)
+Ambil API key di Google AI Studio, lalu (butuh `login` + `link` dari Opsi B):
+```bash
+npx supabase functions deploy parse-expense
+```
+```bash
+npx supabase secrets set GEMINI_API_KEY=isi_key_kamu_di_sini
+```
+Opsional ganti model: `npx supabase secrets set GEMINI_MODEL=gemini-3.8-flash`
 
-### Other setup steps
+> Tanpa langkah c pun app tetap jalan: parser lokal menangani kalimat umum ("kopi 35rb", "galon 22rb"), AI hanya dipanggil untuk kalimat yang ambigu.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+---
 
-## Learn more
+## 2. Jalankan di simulator Mac
 
-To learn more about developing your project with Expo, look at the following resources:
+Prasyarat: Node.js 20+, **Xcode** (iOS Simulator) dan/atau **Android Studio** (emulator).
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npm install
+```
+```bash
+cp .env.example .env
+```
+```bash
+npx expo start
+```
+Lalu tekan **`i`** (iOS Simulator) atau **`a`** (Android Emulator). Expo Go akan terpasang otomatis di simulator.
 
-## Join the community
+**Tes berdua:** buka iOS Simulator sebagai akun suami dan Android Emulator sebagai akun istri. Satu orang pilih *Buat Couple Workspace*, salin kodenya, yang lain pilih *Masukkan kode*. Catat transaksi di Dompet Bersama → muncul real-time di HP satunya. Transaksi Dompet Pribadi tidak akan pernah terlihat oleh pasangan.
 
-Join our community of developers creating universal apps.
+**Di HP asli:** install **Expo Go** dari App Store / Play Store, lalu scan QR yang muncul di terminal (HP & Mac harus di Wi-Fi yang sama).
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+---
+
+## 3. Cara pakai singkat
+
+- **Tombol + / “Catat cepat”** → ketik seperti chat: `kopi kenangan 35rb`, `beli galon 22rb`, `bensin 50rb pribadi`, `gajian 8jt`.
+  Nominal yang dikenali: `35rb`, `35k`, `35 ribu`, `1,5jt`, `Rp35.000`, `goceng`, `ceban`, `1jt 250rb`.
+- Kartu konfirmasi → **1 tap** di **💑 Bersama** atau **🔒 Pribadi**. Ketuk emoji untuk ganti kategori, ketuk nominal untuk ubah.
+- **Beranda** → Jatah Aman Hari Ini = (budget − terpakai sebelum hari ini) ÷ sisa hari, dikurangi pengeluaran hari ini.
+- **Transaksi** → filter Semua / Bersama / Pribadi per bulan. Tekan lama untuk hapus (hanya transaksi yang kamu catat).
+- **Avatar di kanan atas** → Pengaturan: budget bulanan, profil, tombol dompet utama, kode undangan.
+
+---
+
+## 4. Pengujian
+
+```bash
+npm test             # unit test parser + Safe-to-Spend (vitest)
+```
+```bash
+npm run typecheck && npx eslint .
+```
+```bash
+npm run test:db      # uji privasi RLS di Postgres lokal (set PGHOST/PGPORT/PGUSER)
+```
+
+## 5. Struktur
+
+```
+src/app/            layar (Expo Router): (auth) · (onboarding) · (tabs) · quick-add · settings
+src/features/       data (TanStack Query + Supabase), sesi, AI, realtime
+src/parser/         parser kalimat lokal + kamus kategori
+src/lib/            supabase client, budget/Safe-to-Spend, format Rupiah & tanggal
+supabase/           migrations (skema + RLS), Edge Function parse-expense, uji RLS
+```
+
+## Keamanan
+
+- Di app hanya ada **URL + publishable key** Supabase (memang publik). Jangan pernah menaruh `service_role`/secret key atau `GEMINI_API_KEY` di `.env` app.
+- Semua aturan privasi ada di `supabase/migrations/20261203000001_init.sql` dan diuji oleh `supabase/tests/rls_privacy_test.sql`.

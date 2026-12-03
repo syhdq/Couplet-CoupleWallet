@@ -1,0 +1,7 @@
+# Konfigurasi minimal untuk Supabase CLI (supabase link / db push / functions deploy)
+project_id = "couplet"
+
+[functions.parse-expense]
+# JWT diverifikasi di dalam function (supabase.auth.getUser), agar kompatibel
+# dengan JWT signing keys & publishable key Supabase yang baru.
+verify_jwt = false

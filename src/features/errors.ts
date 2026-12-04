@@ -1,4 +1,6 @@
 const MESSAGES: [RegExp, string][] = [
+  [/create_wallet|delete_wallet|wallet_balances|transfer_funds|pay_bill|run_auto_bills|goal_entries|public\.goals|public\.bills|'goals'|'bills'|is_main/i,
+    'Fitur ini butuh pembaruan database Fase 3: jalankan npx supabase db push (atau file 20261205000006_phase3.sql di SQL Editor).'],
   [/ensure_my_profile/i, 'Database perlu diperbarui: jalankan file supabase/migrations/20261203000004_ensure_profile.sql di Supabase SQL Editor.'],
   [/does not exist|could not find the (table|function)|schema cache/i, 'Database belum disiapkan: jalankan semua file di folder supabase/migrations (berurutan) di Supabase SQL Editor.'],
   [/profile_missing/, 'Profil tidak ditemukan. Coba keluar lalu masuk lagi.'],
@@ -12,6 +14,14 @@ const MESSAGES: [RegExp, string][] = [
   [/already_paired/, 'Kamu sudah terhubung dengan pasangan.'],
   [/invalid_code/, 'Kode tidak ditemukan atau sudah kedaluwarsa.'],
   [/couple_full/, 'Workspace ini sudah berisi 2 orang.'],
+  [/main_wallet/, 'Dompet utama tidak bisa dihapus.'],
+  [/too_many_wallets/, 'Maksimal 12 dompet tambahan per ruang.'],
+  [/not_paired/, 'Dompet bersama butuh pasangan yang sudah terhubung.'],
+  [/invalid_name/, 'Nama dompet 1 sampai 40 huruf.'],
+  [/same_wallet/, 'Dompet asal dan tujuan harus berbeda.'],
+  [/invalid_amount/, 'Nominal harus lebih dari 0.'],
+  [/not_owner/, 'Hanya pembuatnya yang bisa menghapus ini.'],
+  [/violates check constraint .*(name|goals_name|bills_name)/i, 'Nama terlalu panjang (maksimal 40 huruf).'],
   [/network request failed|failed to fetch/i, 'Tidak ada koneksi internet.'],
 ];
 

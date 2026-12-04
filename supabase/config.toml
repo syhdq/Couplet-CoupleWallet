@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.scan-receipt]
 verify_jwt = false
+
+[functions.ask-couplet]
+verify_jwt = false

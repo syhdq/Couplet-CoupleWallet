@@ -6,11 +6,12 @@ import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native
 import { FinanceCalendar } from '@/components/FinanceCalendar';
 import { TxRow } from '@/components/TxRow';
 import { Divider, Pills, Screen, Txt } from '@/components/ui';
-import { useCouple, useDeleteTransaction, useMonthTransactions, useWallets } from '@/features/data';
+import { spaceOf, useCouple, useDeleteTransaction, useMonthTransactions, useWallets } from '@/features/data';
 import { friendlyError } from '@/features/errors';
 import { useUserId } from '@/features/session';
 import type { Transaction, WalletType } from '@/features/types';
 import { addMonths, dayKey, dayLabel, isSameMonth, monthLabel, monthName } from '@/lib/dates';
+import { isEarning, isSpending } from '@/lib/budget';
 import { formatRupiah } from '@/lib/money';
 import { colors, radius, space } from '@/theme/tokens';
 
@@ -36,13 +37,13 @@ export default function Transactions() {
   const txs = useMonthTransactions(month);
   const del = useDeleteTransaction();
 
-  const sharedId = wallets.data?.shared?.id;
-  const typeOf = (t: Transaction): WalletType => (t.wallet_id === sharedId ? 'shared' : 'private');
+  const typeOf = (t: Transaction): WalletType => spaceOf(wallets.data, t.wallet_id);
+  const extraName = (id: string) => { const w = wallets.data?.byId.get(id); return w && !w.is_main ? w.name : undefined; };
   const profiles = new Map((couple.data?.members ?? []).map((p) => [p.id, p]));
 
   const visible = (txs.data ?? []).filter((t) => filter === 'all' || typeOf(t) === filter);
-  const totalOut = visible.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
-  const totalIn = visible.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
+  const totalOut = visible.filter(isSpending).reduce((s, t) => s + t.amount, 0);
+  const totalIn = visible.filter(isEarning).reduce((s, t) => s + t.amount, 0);
 
   // Kelompokkan per hari (React Compiler yang mengurus memoization)
   const byDay = new Map<string, { date: Date; items: Transaction[]; out: number }>();
@@ -51,7 +52,7 @@ export default function Transactions() {
     const k = dayKey(d);
     const g = byDay.get(k) ?? { date: d, items: [], out: 0 };
     g.items.push(t);
-    if (t.kind === 'expense') g.out += t.amount;
+    if (isSpending(t)) g.out += t.amount;
     byDay.set(k, g);
   }
   const groups = [...byDay.values()];
@@ -61,8 +62,8 @@ export default function Transactions() {
       const msg = 'Hanya pencatatnya yang bisa menghapus transaksi ini.';
       return Platform.OS === 'web' ? window.alert(msg) : Alert.alert('Tidak bisa dihapus', msg);
     }
-    const run = () => del.mutate(t.id, { onError: (e) => Alert.alert('Gagal', friendlyError(e)) });
-    const label = `${t.note || 'Transaksi'}, ${formatRupiah(t.amount)}`;
+    const run = () => del.mutate(t, { onError: (e) => Alert.alert('Gagal', friendlyError(e)) });
+    const label = `${t.note || 'Transaksi'}, ${formatRupiah(t.amount)}${t.transfer_id ? ' (kedua sisi pindah saldo ikut terhapus)' : ''}`;
     if (Platform.OS === 'web') return window.confirm(`Hapus ${label}?`) && run();
     Alert.alert('Hapus transaksi?', label, [
       { text: 'Batal', style: 'cancel' },
@@ -93,7 +94,7 @@ export default function Transactions() {
         <View key={t.id}>
           {i > 0 ? <Divider inset={60} /> : null}
           <TxRow tx={t} walletType={typeOf(t)} author={profiles.get(t.created_by)}
-            isMine={t.created_by === uid} onLongPress={() => confirmDelete(t)} />
+            isMine={t.created_by === uid} onLongPress={() => confirmDelete(t)} walletName={extraName(t.wallet_id)} />
         </View>
       ))}
     </View>

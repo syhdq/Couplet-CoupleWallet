@@ -10,17 +10,21 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SpeedKeypad } from '@/components/SpeedKeypad';
+import { WalletChips } from '@/components/WalletChips';
 import { Pills, Txt } from '@/components/ui';
 import { mergeParse, parseWithAi } from '@/features/ai';
-import { useAddTransaction, useDeleteTransaction, useProfile, useWallets, walletLabel } from '@/features/data';
+import { askCouplet, assistantErrorMessage, useAssistantContext, type AiAnswer } from '@/features/assistant';
+import { useAddTransaction, useDeleteTransaction, useProfile, useWalletBalances, useWallets, walletLabel } from '@/features/data';
 import { friendlyError } from '@/features/errors';
 import {
   pickReceiptPhoto, receiptDateToIso, receiptErrorMessage, scanReceipt, type ReceiptSource,
 } from '@/features/receipt';
-import type { WalletType } from '@/features/types';
+import type { Wallet, WalletType } from '@/features/types';
 import { dayLabel } from '@/lib/dates';
+import { isQuestion } from '@/lib/insights';
 import { digitsToNumber, formatRupiah } from '@/lib/money';
-import { CATEGORIES, getCategory } from '@/parser/categories';
+import { matchWallet, stripWalletName } from '@/lib/walletMatch';
+import { PICKABLE_CATEGORIES as CATEGORIES, getCategory } from '@/parser/categories';
 import { parseQuickInput, type ParsedInput } from '@/parser/parseQuickInput';
 import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
 
@@ -30,9 +34,14 @@ type Draft = {
   parsed: ParsedInput;
   aiLoading: boolean;
   touched: boolean;           // user sudah mengubah manual → jangan ditimpa AI
-  saving: WalletType | null;
-  saved: { wallet: WalletType; txId: string } | null;
+  /** id dompet yang sedang disimpan */
+  saving: string | null;
+  saved: { wallet: WalletType; txId: string; name: string } | null;
+  /** Dompet tambahan yang disebut di kalimat ("pakai gopay") atau dipilih dari layar dompet */
+  walletId?: string | null;
   error: string | null;
+  /** Ada kalau kalimatnya pertanyaan ("berapa total kopi bulan ini?") → dijawab Couplet AI */
+  qa?: { answer?: AiAnswer; error?: string };
   /** Ada kalau draft berasal dari foto struk */
   receipt?: { uri: string; date: string | null };
 };
@@ -40,7 +49,7 @@ type Draft = {
 type Mode = 'chat' | 'keypad';
 const MODE_KEY = 'couplet.addMode';
 
-const SUGGESTIONS = ['kopi kenangan 35rb', 'beli galon 22rb', 'makan siang 30rb', 'bensin 50rb', 'gajian 8jt'];
+const SUGGESTIONS = ['kopi kenangan 35rb', 'beli galon 22rb', 'makan siang 30rb', 'bensin 50rb', 'berapa total kopi bulan ini?'];
 const INCOME_SUGGESTIONS = ['gajian 8jt', 'bonus 2jt', 'jualan online 350rb', 'transfer dari ibu 500rb'];
 const haptic = (kind: 'success' | 'light') => {
   if (Platform.OS === 'web') return;
@@ -50,7 +59,7 @@ const haptic = (kind: 'success' | 'light') => {
 
 export default function QuickAdd() {
   // Dibuka dari aksi cepat di kartu dompet: dompet & jenis sudah terpilih
-  const params = useLocalSearchParams<{ wallet?: WalletType; kind?: 'income'; mode?: Mode; scan?: ReceiptSource }>();
+  const params = useLocalSearchParams<{ wallet?: WalletType; walletId?: string; kind?: 'income'; mode?: Mode; scan?: ReceiptSource }>();
   const incomeMode = params.kind === 'income';
   // Chat atau keypad: dari parameter, kalau tidak ada pakai pilihan terakhir
   const [mode, setModeState] = useState<Mode | null>(() =>
@@ -67,12 +76,16 @@ export default function QuickAdd() {
   };
   const profile = useProfile();
   const wallets = useWallets();
+  const balances = useWalletBalances();
+  const extras = wallets.data?.extras ?? [];
   const add = useAddTransaction();
   const del = useDeleteTransaction();
   const [text, setText] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const scroll = useRef<ScrollViewInstance>(null);
   const seq = useRef(0);
+  const [thisMonth] = useState(() => new Date());
+  const assistant = useAssistantContext(thisMonth, 'all');
 
   const patch = (id: string, p: Partial<Draft> | ((d: Draft) => Partial<Draft>)) =>
     setDrafts((ds) => ds.map((d) => (d.id === id ? { ...d, ...(typeof p === 'function' ? p(d) : p) } : d)));
@@ -81,18 +94,40 @@ export default function QuickAdd() {
     const raw = value.trim();
     if (!raw) return;
     const parsed = parseQuickInput(raw);
+    // Pertanyaan, bukan catatan → tanya Couplet AI
+    if (!incomeMode && isQuestion(raw)) {
+      const id = String(++seq.current);
+      setDrafts((ds) => [...ds, {
+        id, raw, parsed, aiLoading: true, touched: false, saving: null, saved: null, error: null, qa: {},
+      }]);
+      setText('');
+      setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
+      askCouplet({ mode: 'question', question: raw, context: assistant.build() })
+        .then((answer) => patch(id, { aiLoading: false, qa: { answer } }))
+        .catch((e) => patch(id, { aiLoading: false, qa: { error: assistantErrorMessage(e) } }));
+      return;
+    }
     if (incomeMode && parsed.kind === 'expense') {
       parsed.kind = 'income';
       parsed.categorySlug = 'pemasukan';
     }
     const id = String(++seq.current);
     const needsAi = parsed.confidence === 'low' && /[a-z]/i.test(raw);
-    setDrafts((ds) => [...ds, { id, raw, parsed, aiLoading: needsAi, touched: false, saving: null, saved: null, error: null }]);
+    // "kopi 25rb pakai gopay" → simpan ke GoPay, catatan tanpa nama dompet
+    const named = matchWallet(raw, extras);
+    if (named) parsed.note = stripWalletName(parsed.note, named.name);
+    const walletId = named?.id ?? params.walletId ?? null;
+    setDrafts((ds) => [...ds, { id, raw, parsed, aiLoading: needsAi, touched: false, saving: null, saved: null, error: null, walletId }]);
     setText('');
     setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
     if (needsAi) {
       parseWithAi(raw).then((ai) =>
-        patch(id, (d) => (d.touched || d.saved ? { aiLoading: false } : { aiLoading: false, parsed: mergeParse(d.parsed, ai) })),
+        patch(id, (d) => {
+          if (d.touched || d.saved) return { aiLoading: false };
+          const merged = mergeParse(d.parsed, ai);
+          const w = extras.find((x) => x.id === d.walletId);
+          return { aiLoading: false, parsed: w ? { ...merged, note: stripWalletName(merged.note, w.name) } : merged };
+        }),
       );
     }
   };
@@ -114,6 +149,7 @@ export default function QuickAdd() {
     };
     setDrafts((ds) => [...ds, {
       id, raw: 'Foto struk', parsed: empty, aiLoading: true, touched: false, saving: null, saved: null, error: null,
+      walletId: params.walletId ?? null,
       receipt: { uri: photo.uri, date: null },
     }]);
     try {
@@ -150,10 +186,9 @@ export default function QuickAdd() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.scan]);
 
-  const save = (d: Draft, wallet: WalletType) => {
-    const w = wallet === 'shared' ? wallets.data?.shared : wallets.data?.private;
+  const save = (d: Draft, w: Wallet | null | undefined) => {
     if (!w || !d.parsed.amount) return;
-    patch(d.id, { saving: wallet, error: null });
+    patch(d.id, { saving: w.id, error: null });
     add.mutate(
       {
         wallet_id: w.id,
@@ -168,7 +203,7 @@ export default function QuickAdd() {
       {
         onSuccess: (tx) => {
           haptic('success');
-          patch(d.id, { saving: null, saved: { wallet, txId: tx.id } });
+          patch(d.id, { saving: null, saved: { wallet: w.type, txId: tx.id, name: w.is_main === false ? w.name : walletLabel(w.type) } });
         },
         onError: (e) => patch(d.id, { saving: null, error: friendlyError(e) }),
       },
@@ -205,7 +240,7 @@ export default function QuickAdd() {
       </View>
 
       {mode === null ? <View style={{ flex: 1 }} /> : mode === 'keypad' ? (
-        <SpeedKeypad defaultWallet={defaultWallet} initialKind={incomeMode ? 'income' : 'expense'} />
+        <SpeedKeypad defaultWallet={defaultWallet} initialKind={incomeMode ? 'income' : 'expense'} presetWalletId={params.walletId} />
       ) : (
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={8}>
         <ScrollView
@@ -220,7 +255,8 @@ export default function QuickAdd() {
           ) : (
             <BotBubble>
               Habis beli apa? Tulis saja, misalnya <Text style={{ fontFamily: fonts.bold }}>“kopi kenangan 35rb”</Text> atau{' '}
-              <Text style={{ fontFamily: fonts.bold }}>“beli galon 22rb pribadi”</Text>.
+              <Text style={{ fontFamily: fonts.bold }}>“beli galon 22rb pribadi”</Text>. Bisa juga bertanya,
+              misalnya <Text style={{ fontFamily: fonts.bold }}>“berapa total kopi bulan ini?”</Text>
             </BotBubble>
           )}
           {drafts.map((d) => (
@@ -232,13 +268,29 @@ export default function QuickAdd() {
                   <Txt color={colors.onInk}>{d.raw}</Txt>
                 </View>
               )}
+              {d.qa ? (
+                <BotBubble>
+                  {d.qa.answer ? (
+                    <>
+                      {d.qa.answer.answer}
+                      {d.qa.answer.points.map((p) => `\n• ${p}`).join('')}
+                    </>
+                  ) : d.qa.error ? (
+                    <Text style={{ color: colors.danger }}>{d.qa.error}</Text>
+                  ) : 'Sebentar, aku hitung dulu…'}
+                </BotBubble>
+              ) : (
               <DraftCard
                 draft={d}
                 defaultWallet={d.parsed.walletHint ?? defaultWallet}
+                extras={extras}
+                balances={balances.data}
+                mainIds={{ shared: wallets.data?.shared?.id, private: wallets.data?.private?.id }}
                 onChange={(p) => patch(d.id, (cur) => ({ touched: true, parsed: { ...cur.parsed, ...p } }))}
-                onSave={(w) => save(d, w)}
+                onSave={(w) => save(d, w === 'shared' ? wallets.data?.shared : w === 'private' ? wallets.data?.private : w)}
                 onUndo={() => undo(d)}
               />
+              )}
             </View>
           ))}
         </ScrollView>
@@ -289,11 +341,14 @@ function BotBubble({ children }: { children: React.ReactNode }) {
   );
 }
 
-function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
+function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, onSave, onUndo }: {
   draft: Draft;
+  mainIds: Record<WalletType, string | undefined>;
   defaultWallet: WalletType;
+  extras: Wallet[];
+  balances?: Map<string, number>;
   onChange: (p: Partial<ParsedInput>) => void;
-  onSave: (w: WalletType) => void;
+  onSave: (w: WalletType | Wallet) => void;
   onUndo: () => void;
 }) {
   const [pickCategory, setPickCategory] = useState(false);
@@ -307,7 +362,7 @@ function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
       <View style={[styles.savedCard, { backgroundColor: c.bg }]}>
         <Text style={{ fontSize: 18 }}>✅</Text>
         <View style={{ flex: 1 }}>
-          <Txt variant="heading" color={c.deep}>Tersimpan di {walletLabel(draft.saved.wallet)}</Txt>
+          <Txt variant="heading" color={c.deep}>Tersimpan di {draft.saved.name}</Txt>
           <Txt variant="caption">{cat.emoji} {parsed.note || cat.name}, {formatRupiah(parsed.amount ?? 0)}</Txt>
         </View>
         <Pressable onPress={onUndo} hitSlop={10}><Txt variant="label" color={colors.muted}>Batalkan</Txt></Pressable>
@@ -397,7 +452,7 @@ function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         {(['shared', 'private'] as const).map((w) => {
           const c = walletColor(w);
-          const primary = w === defaultWallet;
+          const primary = w === defaultWallet && !draft.walletId;
           return (
             <Pressable
               key={w}
@@ -409,7 +464,7 @@ function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
                 (!parsed.amount) && { opacity: 0.4 },
                 pressed && { transform: [{ scale: 0.97 }] },
               ]}>
-              {draft.saving === w ? (
+              {draft.saving && draft.saving === mainIds[w] ? (
                 <ActivityIndicator color={primary ? colors.onInk : c.fg} />
               ) : (
                 <Txt variant="heading" style={{ fontSize: 15 }} color={primary ? colors.onInk : c.deep}>
@@ -420,6 +475,14 @@ function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
           );
         })}
       </View>
+      <WalletChips
+        wallets={extras}
+        balances={balances}
+        highlightId={draft.walletId}
+        savingId={draft.saving}
+        disabled={!parsed.amount || !!draft.saving}
+        onPick={onSave}
+      />
     </View>
   );
 }

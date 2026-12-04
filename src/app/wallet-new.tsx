@@ -1,0 +1,102 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { BackButton, Button, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
+import { useCouple, useCreateWallet } from '@/features/data';
+import { friendlyError } from '@/features/errors';
+import type { WalletType } from '@/features/types';
+import { PROVIDERS, type Provider } from '@/lib/providers';
+import { colors, fonts, radius, space } from '@/theme/tokens';
+
+export default function NewWallet() {
+  const params = useLocalSearchParams<{ type?: WalletType }>();
+  const couple = useCouple();
+  const create = useCreateWallet();
+  const [provider, setProvider] = useState<Provider>('gopay');
+  const [name, setName] = useState('GoPay');
+  const [nameTouched, setNameTouched] = useState(false);
+  const [type, setType] = useState<WalletType>(params.type === 'shared' ? 'shared' : 'private');
+  const [balance, setBalance] = useState(0);
+  const hasPartner = !!couple.data?.partner;
+
+  const pick = (id: Provider) => {
+    setProvider(id);
+    if (!nameTouched) setName(PROVIDERS.find((p) => p.id === id)!.name);
+  };
+
+  const submit = () => {
+    const p = PROVIDERS.find((x) => x.id === provider)!;
+    create.mutate(
+      { type, name: name.trim(), emoji: p.emoji, provider, openingBalance: balance },
+      { onSuccess: (id) => router.replace({ pathname: '/wallet/[id]', params: { id } }) },
+    );
+  };
+
+  return (
+    <Screen>
+      <View style={styles.header}>
+        <BackButton onPress={() => router.back()} />
+        <Txt variant="title">Tambah dompet</Txt>
+      </View>
+
+      <Txt variant="body" color={colors.inkSoft}>
+        Catat saldo e-wallet atau rekening supaya tahu sisa uang di mana saja.
+      </Txt>
+
+      <View style={styles.grid}>
+        {PROVIDERS.map((p) => {
+          const on = p.id === provider;
+          return (
+            <Pressable key={p.id} onPress={() => pick(p.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+              accessibilityLabel={p.name}
+              style={[styles.tile, on && { borderColor: colors.accent, backgroundColor: colors.sharedSoft }]}>
+              <View style={[styles.dot, { backgroundColor: p.color }]} />
+              <Text style={{ fontSize: 22 }}>{p.emoji}</Text>
+              <Txt variant="caption" numberOfLines={1} color={on ? colors.sharedDeep : colors.inkSoft}
+                style={{ fontFamily: fonts.semibold }}>{p.name}</Txt>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Field label="Nama dompet" value={name} maxLength={40}
+        onChangeText={(t) => { setName(t); setNameTouched(true); }} placeholder="mis. GoPay Istri, BCA Gaji" />
+
+      <MoneyField label="Saldo sekarang" value={balance} onChange={setBalance}
+        hint="Lihat saldonya di aplikasi e-wallet atau m-banking. Bisa disesuaikan nanti." />
+
+      <View style={{ gap: space.sm }}>
+        <Txt variant="label">Siapa yang bisa melihat</Txt>
+        <Pills<WalletType>
+          value={type}
+          onChange={setType}
+          options={[
+            { value: 'private', label: '🔒 Hanya aku', tint: colors.private },
+            { value: 'shared', label: '💑 Kami berdua', tint: colors.shared },
+          ]}
+        />
+        <Txt variant="caption" style={{ fontSize: 13, lineHeight: 19 }}>
+          {type === 'private'
+            ? 'Dompet ini, saldonya, dan transaksinya tidak bisa dilihat pasanganmu.'
+            : hasPartner
+              ? 'Kalian berdua bisa melihat saldo dan mencatat dari dompet ini.'
+              : 'Pasanganmu akan melihatnya setelah bergabung.'}
+        </Txt>
+      </View>
+
+      <ErrorText>{create.error ? friendlyError(create.error) : null}</ErrorText>
+      <Button title="Simpan dompet" loading={create.isPending} disabled={!name.trim()} onPress={submit} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  tile: {
+    width: '23%', flexGrow: 1, height: 84, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
+    backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4,
+  },
+  dot: { position: 'absolute', top: 8, right: 8, width: 6, height: 6, borderRadius: 3 },
+});

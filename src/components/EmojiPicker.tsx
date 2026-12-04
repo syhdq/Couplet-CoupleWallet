@@ -4,16 +4,18 @@ import { colors, radius } from '@/theme/tokens';
 
 export const AVATAR_EMOJIS = ['🙂', '😎', '🥰', '🧔', '👩', '👨', '👩‍🦱', '🧕', '🐻', '🐱', '🦊', '🌻', '☀️', '🌙', '🍓', '🍵'];
 
-export function EmojiPicker({ value, onChange }: { value: string; onChange: (e: string) => void }) {
+export function EmojiPicker({ value, onChange, emojis = AVATAR_EMOJIS, size = 54 }: {
+  value: string; onChange: (e: string) => void; emojis?: string[]; size?: number;
+}) {
   return (
     <View style={styles.grid}>
-      {AVATAR_EMOJIS.map((e) => (
+      {emojis.map((e) => (
         <Pressable
           key={e}
           onPress={() => onChange(e)}
-          accessibilityLabel={`Avatar ${e}`}
-          style={[styles.cell, value === e && styles.active]}>
-          <Text style={{ fontSize: 26 }}>{e}</Text>
+          accessibilityLabel={`Emoji ${e}`}
+          style={[styles.cell, { width: size, height: size }, value === e && styles.active]}>
+          <Text style={{ fontSize: size * 0.48 }}>{e}</Text>
         </Pressable>
       ))}
     </View>

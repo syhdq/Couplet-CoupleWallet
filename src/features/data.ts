@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { useUserId } from '@/features/session';
-import type { CoupleInfo, Profile, Transaction, TxKind, Wallet, WalletType } from '@/features/types';
+import type { Bill, CoupleInfo, Goal, GoalEntry, Profile, Transaction, TxKind, Wallet, WalletType } from '@/features/types';
+import { toYmd } from '@/lib/bills';
 import { startOfMonth, startOfNextMonth } from '@/lib/budget';
 import { supabase } from '@/lib/supabase';
 import type { CategorySlug } from '@/parser/categories';
@@ -68,11 +69,16 @@ export function useWallets() {
     queryKey: ['wallets', uid],
     enabled: !!uid,
     queryFn: async () => {
-      const rows = unwrap(await supabase.from('wallets').select('*')) as Wallet[];
+      const rows = unwrap(await supabase.from('wallets').select('*').order('created_at')) as Wallet[];
+      // Kolom is_main belum ada kalau migration Fase 3 belum dijalankan → anggap dompet utama
+      const isMain = (w: Wallet) => w.is_main !== false;
       return {
         all: rows,
-        private: rows.find((w) => w.type === 'private') ?? null,
-        shared: rows.find((w) => w.type === 'shared') ?? null,
+        byId: new Map(rows.map((w) => [w.id, w])),
+        private: rows.find((w) => w.type === 'private' && isMain(w)) ?? null,
+        shared: rows.find((w) => w.type === 'shared' && isMain(w)) ?? null,
+        /** Dompet tambahan yang masih aktif (GoPay, DANA, bank, …) */
+        extras: rows.filter((w) => !isMain(w) && !w.archived),
       };
     },
   });
@@ -96,6 +102,66 @@ export function useMonthTransactions(month: Date) {
   });
 }
 
+export type WalletsData = NonNullable<ReturnType<typeof useWallets>['data']>;
+
+/** Ruang (bersama/pribadi) tempat sebuah transaksi berada. */
+export const spaceOf = (wallets: WalletsData | undefined, walletId: string): WalletType =>
+  wallets?.byId.get(walletId)?.type ?? 'private';
+
+/** Saldo semua dompet yang boleh dilihat (saldo awal + pemasukan − pengeluaran). */
+export function useWalletBalances() {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: ['balances', uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const rows = unwrap(await supabase.rpc('wallet_balances')) as { wallet_id: string; balance: number }[];
+      return new Map(rows.map((r) => [r.wallet_id, Number(r.balance)]));
+    },
+  });
+}
+
+/** Transaksi terbaru satu dompet (semua bulan). */
+export function useWalletTransactions(walletId: string | undefined) {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: ['transactions', uid, 'wallet', walletId],
+    enabled: !!uid && !!walletId,
+    queryFn: async () =>
+      unwrap(
+        await supabase.from('transactions').select('*').eq('wallet_id', walletId!)
+          .order('occurred_at', { ascending: false }).limit(100),
+      ) as Transaction[],
+  });
+}
+
+export function useGoals() {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: ['goals', uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const goals = unwrap(await supabase.from('goals').select('*').eq('archived', false).order('created_at')) as Goal[];
+      const entries = unwrap(
+        await supabase.from('goal_entries').select('*').order('occurred_at', { ascending: false }),
+      ) as GoalEntry[];
+      const saved = new Map<string, number>();
+      for (const e of entries) saved.set(e.goal_id, (saved.get(e.goal_id) ?? 0) + Number(e.amount));
+      return { goals, entries, saved };
+    },
+  });
+}
+
+export function useBills() {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: ['bills', uid],
+    enabled: !!uid,
+    queryFn: async () =>
+      unwrap(await supabase.from('bills').select('*').eq('active', true).order('next_due')) as Bill[],
+  });
+}
+
 // ───────────────────────── Realtime ────────────────────────
 /** Sinkron real-time: perubahan transaksi dari pasangan langsung muncul. */
 export function useRealtimeSync() {
@@ -107,10 +173,33 @@ export function useRealtimeSync() {
       .channel(`tx-${uid}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, () => {
         qc.invalidateQueries({ queryKey: ['transactions'] });
+        qc.invalidateQueries({ queryKey: ['balances'] });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'wallets' }, () => {
+        qc.invalidateQueries({ queryKey: ['wallets'] });
+        qc.invalidateQueries({ queryKey: ['balances'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'goals' }, () => qc.invalidateQueries({ queryKey: ['goals'] }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'goal_entries' }, () => qc.invalidateQueries({ queryKey: ['goals'] }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bills' }, () => qc.invalidateQueries({ queryKey: ['bills'] }))
       .subscribe();
+    // Tagihan otomatis yang sudah jatuh tempo dicatat saat app dibuka / kembali aktif
+    const runBills = () => {
+      const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return 'Asia/Jakarta'; } })();
+      supabase.rpc('run_auto_bills', { p_today: toYmd(new Date()), p_tz: tz }).then(({ data }) => {
+        if (typeof data === 'number' && data > 0) {
+          qc.invalidateQueries({ queryKey: ['transactions'] });
+          qc.invalidateQueries({ queryKey: ['bills'] });
+          qc.invalidateQueries({ queryKey: ['balances'] });
+        }
+      });
+    };
+    runBills();
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') qc.invalidateQueries();
+      if (s === 'active') {
+        qc.invalidateQueries();
+        runBills();
+      }
     });
     return () => {
       supabase.removeChannel(channel);
@@ -173,17 +262,20 @@ export function useAddTransaction() {
   return useMutation({
     mutationFn: async (tx: NewTransaction) =>
       unwrap(await supabase.from('transactions').insert(tx).select().single()) as Transaction,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['transactions'] }),
+    onSuccess: () => invalidateMoney(qc),
   });
 }
 
 export function useDeleteTransaction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
-      unwrap(await supabase.from('transactions').delete().eq('id', id));
+    /** Pindah saldo dihapus berpasangan (sisi keluar & masuk). */
+    mutationFn: async (tx: string | Pick<Transaction, 'id' | 'transfer_id'>) => {
+      const q = supabase.from('transactions').delete();
+      if (typeof tx !== 'string' && tx.transfer_id) unwrap(await q.eq('transfer_id', tx.transfer_id));
+      else unwrap(await q.eq('id', typeof tx === 'string' ? tx : tx.id));
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['transactions'] }),
+    onSuccess: () => invalidateMoney(qc),
   });
 }
 
@@ -197,3 +289,154 @@ export function useUpdateBudget() {
 }
 
 export const walletLabel = (t: WalletType) => (t === 'shared' ? 'Dompet Bersama' : 'Dompet Pribadi');
+
+function invalidateMoney(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ['transactions'] });
+  qc.invalidateQueries({ queryKey: ['balances'] });
+}
+
+// ───────────────────── Dompet tambahan ─────────────────────
+export type NewWallet = { type: WalletType; name: string; emoji: string; provider: string; openingBalance: number };
+
+export function useCreateWallet() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (w: NewWallet) =>
+      unwrap(await supabase.rpc('create_wallet', {
+        p_type: w.type, p_name: w.name, p_emoji: w.emoji, p_provider: w.provider, p_opening_balance: w.openingBalance,
+      })) as string,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['wallets'] });
+      qc.invalidateQueries({ queryKey: ['balances'] });
+    },
+  });
+}
+
+export function useUpdateWallet() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...patch }: { id: string } & Partial<Pick<Wallet, 'name' | 'emoji' | 'opening_balance' | 'archived'>>) =>
+      unwrap(await supabase.from('wallets').update(patch).eq('id', id).select().single()) as Wallet,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['wallets'] });
+      qc.invalidateQueries({ queryKey: ['balances'] });
+    },
+  });
+}
+
+export function useDeleteWallet() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(await supabase.rpc('delete_wallet', { p_wallet: id })) as 'archived' | 'deleted',
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['wallets'] });
+      qc.invalidateQueries({ queryKey: ['balances'] });
+    },
+  });
+}
+
+export function useTransfer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (t: { from: string; to: string; amount: number; note?: string }) =>
+      unwrap(await supabase.rpc('transfer_funds', {
+        p_from: t.from, p_to: t.to, p_amount: t.amount, p_note: t.note || null,
+      })) as string,
+    onSuccess: () => invalidateMoney(qc),
+  });
+}
+
+// ───────────────────── Tabungan ─────────────────────
+export function useCreateGoal() {
+  const uid = useUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (g: { type: WalletType; coupleId: string | null; name: string; emoji: string; target: number; targetDate: string | null }) =>
+      unwrap(await supabase.from('goals').insert({
+        type: g.type, owner_id: g.type === 'private' ? uid : null, couple_id: g.type === 'shared' ? g.coupleId : null,
+        name: g.name, emoji: g.emoji, target: g.target, target_date: g.targetDate,
+      }).select().single()) as Goal,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['goals'] }),
+  });
+}
+
+export function useUpdateGoal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...patch }: { id: string } & Partial<Pick<Goal, 'name' | 'emoji' | 'target' | 'target_date' | 'archived'>>) =>
+      unwrap(await supabase.from('goals').update(patch).eq('id', id).select().single()) as Goal,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['goals'] }),
+  });
+}
+
+export function useDeleteGoal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const rows = unwrap(await supabase.from('goals').delete().eq('id', id).select('id')) as { id: string }[];
+      if (!rows.length) throw new Error('not_owner');
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['goals'] }),
+  });
+}
+
+export function useAddGoalEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (e: { goalId: string; amount: number; note?: string }) =>
+      unwrap(await supabase.from('goal_entries').insert({ goal_id: e.goalId, amount: e.amount, note: e.note ?? '' }).select().single()) as GoalEntry,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['goals'] }),
+  });
+}
+
+export function useDeleteGoalEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      unwrap(await supabase.from('goal_entries').delete().eq('id', id));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['goals'] }),
+  });
+}
+
+// ───────────────────── Tagihan rutin ─────────────────────
+export type NewBill = Pick<Bill, 'wallet_id' | 'name' | 'amount' | 'category_slug' | 'day_of_month' | 'next_due' | 'auto_record'>;
+
+export function useCreateBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (b: NewBill) => unwrap(await supabase.from('bills').insert(b).select().single()) as Bill,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['bills'] }),
+  });
+}
+
+export function useUpdateBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...patch }: { id: string } & Partial<NewBill & { active: boolean }>) =>
+      unwrap(await supabase.from('bills').update(patch).eq('id', id).select().single()) as Bill,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['bills'] }),
+  });
+}
+
+export function useDeleteBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      unwrap(await supabase.from('bills').delete().eq('id', id));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['bills'] }),
+  });
+}
+
+export function usePayBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, amount }: { id: string; amount: number }) =>
+      unwrap(await supabase.rpc('pay_bill', { p_bill: id, p_amount: amount })) as string,
+    onSuccess: () => {
+      invalidateMoney(qc);
+      qc.invalidateQueries({ queryKey: ['bills'] });
+    },
+  });
+}

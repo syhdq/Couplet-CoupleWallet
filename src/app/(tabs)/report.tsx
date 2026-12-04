@@ -1,0 +1,376 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { Pills, Screen, SectionTitle, Txt } from '@/components/ui';
+import { askCouplet, assistantErrorMessage, useAssistantContext, type AiAnswer, type Scope } from '@/features/assistant';
+import { monthKey, spaceOf, useCouple, useMonthTransactions, useWallets, walletLabel } from '@/features/data';
+import { useUserId } from '@/features/session';
+import { isSpending } from '@/lib/budget';
+import { addMonths, isSameMonth, monthName } from '@/lib/dates';
+import {
+  biggest, categoryBreakdown, percentChange, sameDayCutoff, totalEarned, totalSpent,
+} from '@/lib/insights';
+import { formatCompact, formatRupiah } from '@/lib/money';
+import { getCategory } from '@/parser/categories';
+import { colors, fonts, radius, space } from '@/theme/tokens';
+
+const QUESTIONS = ['Kategori apa yang paling naik?', 'Berapa total jajan kopi?', 'Gimana biar hemat bulan depan?'];
+
+export default function Report() {
+  const uid = useUserId();
+  const [month, setMonth] = useState(() => addMonths(new Date(), 0));
+  const [scope, setScope] = useState<Scope>('all');
+  const wallets = useWallets();
+  const couple = useCouple();
+  const cur = useMonthTransactions(month);
+  const prev = useMonthTransactions(addMonths(month, -1));
+  const prev2 = useMonthTransactions(addMonths(month, -2));
+  const ai = useAssistantContext(month, scope);
+
+  const now = new Date();
+  const isCurrent = isSameMonth(month, now);
+  const inScope = (walletId: string) => scope === 'all' || spaceOf(wallets.data, walletId) === scope;
+  const txs = (cur.data ?? []).filter((t) => inScope(t.wallet_id));
+  const prevTxs = (prev.data ?? []).filter((t) => inScope(t.wallet_id));
+  const prev2Txs = (prev2.data ?? []).filter((t) => inScope(t.wallet_id));
+  // Bulan berjalan dibandingkan dengan bulan lalu sampai tanggal yang sama, supaya adil
+  const prevFair = isCurrent ? sameDayCutoff(prevTxs, now.getDate()) : prevTxs;
+
+  const spent = totalSpent(txs);
+  const earned = totalEarned(txs);
+  const prevSpent = totalSpent(prevFair);
+  const change = percentChange(spent, prevSpent);
+  const days = isCurrent ? now.getDate() : new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const rows = categoryBreakdown(txs, prevFair);
+  const maxRow = rows[0]?.total ?? 0;
+  const top = biggest(txs, 5);
+
+  // Siapa membayar berapa di dompet bersama
+  const partner = couple.data?.partner;
+  const sharedSpent = txs.filter((t) => isSpending(t) && spaceOf(wallets.data, t.wallet_id) === 'shared');
+  const mine = sharedSpent.filter((t) => t.created_by === uid).reduce((s, t) => s + t.amount, 0);
+  const theirs = sharedSpent.reduce((s, t) => s + t.amount, 0) - mine;
+
+  const trend = [
+    { label: monthName(addMonths(month, -2)).slice(0, 3), value: totalSpent(prev2Txs) },
+    { label: monthName(addMonths(month, -1)).slice(0, 3), value: totalSpent(prevTxs) },
+    { label: monthName(month).slice(0, 3), value: spent, current: true },
+  ];
+  const trendMax = Math.max(...trend.map((t) => t.value), 1);
+
+  const walletName = (id: string) => {
+    const w = wallets.data?.byId.get(id);
+    return !w ? '' : w.is_main ? walletLabel(w.type) : w.name;
+  };
+
+  return (
+    <Screen withDock>
+      <View style={styles.monthRow}>
+        <View style={{ flex: 1 }}>
+          <Txt variant="caption">Laporan {month.getFullYear()}</Txt>
+          <Txt variant="display">{monthName(month)}</Txt>
+        </View>
+        <Pressable onPress={() => setMonth((m) => addMonths(m, -1))} hitSlop={8} style={styles.arrow} accessibilityLabel="Bulan sebelumnya">
+          <Ionicons name="chevron-back" size={20} color={colors.ink} />
+        </Pressable>
+        <Pressable onPress={() => !isCurrent && setMonth((m) => addMonths(m, 1))} disabled={isCurrent} hitSlop={8}
+          style={[styles.arrow, isCurrent && { opacity: 0.3 }]} accessibilityLabel="Bulan berikutnya">
+          <Ionicons name="chevron-forward" size={20} color={colors.ink} />
+        </Pressable>
+      </View>
+
+      <Pills<Scope>
+        value={scope}
+        onChange={setScope}
+        options={[
+          { value: 'all', label: 'Semua' },
+          { value: 'shared', label: '💑 Bersama', tint: colors.shared },
+          { value: 'private', label: '🔒 Pribadi', tint: colors.private },
+        ]}
+      />
+
+      {/* Angka utama */}
+      <View style={{ gap: 4 }}>
+        <Txt variant="body" color={colors.inkSoft}>Pengeluaran</Txt>
+        <Txt variant="hero" numberOfLines={1} adjustsFontSizeToFit>{formatRupiah(spent)}</Txt>
+        {change !== null ? (
+          <View style={styles.changeRow}>
+            <Ionicons name={change > 0 ? 'trending-up' : 'trending-down'} size={16}
+              color={(change > 0 ? colors.danger : colors.success) as string} />
+            <Txt variant="label" color={change > 0 ? colors.danger : colors.success}>
+              {change === 0 ? 'Sama dengan' : `${Math.abs(change)}% ${change > 0 ? 'lebih banyak' : 'lebih hemat'} dari`}{' '}
+              {monthName(addMonths(month, -1))}{isCurrent ? ' di tanggal yang sama' : ''}
+            </Txt>
+          </View>
+        ) : (
+          <Txt variant="caption">Belum ada pembanding dari {monthName(addMonths(month, -1))}.</Txt>
+        )}
+      </View>
+
+      <View style={styles.stats}>
+        <Stat label="Pemasukan" value={formatCompact(earned)} color={earned ? colors.success : colors.ink} />
+        <Stat label="Selisih" value={formatCompact(earned - spent)} color={earned - spent < 0 ? colors.danger : colors.ink} />
+        <Stat label="Rata-rata/hari" value={formatCompact(days ? Math.round(spent / days) : 0)} />
+      </View>
+
+      <AiCard key={`${monthKey(month)}-${scope}`} ready={ai.ready} build={ai.build} hasData={txs.length > 0} />
+
+      {/* Per kategori */}
+      <SectionTitle>Per kategori</SectionTitle>
+      {cur.isLoading ? <Txt color={colors.muted}>Memuat…</Txt> : rows.length === 0 ? (
+        <Txt variant="caption">Belum ada pengeluaran di bulan ini.</Txt>
+      ) : (
+        <View style={{ gap: space.md }}>
+          {rows.map((r) => {
+            const cat = getCategory(r.slug);
+            const delta = percentChange(r.total, r.prev);
+            return (
+              <View key={r.slug} style={{ gap: 6 }} accessible
+                accessibilityLabel={`${cat.name}, ${formatRupiah(r.total)}, ${Math.round(r.share * 100)} persen`}>
+                <View style={styles.rowBetween}>
+                  <Txt variant="heading" style={{ flex: 1 }} numberOfLines={1}>{cat.emoji}  {cat.name}</Txt>
+                  <Txt variant="amount">{formatRupiah(r.total)}</Txt>
+                </View>
+                <View style={styles.barTrack}>
+                  <View style={[styles.bar, { width: `${Math.max(2, (r.total / maxRow) * 100)}%` }]} />
+                </View>
+                <View style={styles.rowBetween}>
+                  <Txt variant="caption">{Math.round(r.share * 100)}% dari total, {r.count} transaksi</Txt>
+                  {delta !== null && Math.abs(delta) >= 10 ? (
+                    <Txt variant="caption" color={delta > 0 ? colors.danger : colors.success}>
+                      {delta > 0 ? '▲' : '▼'} {Math.abs(delta)}%
+                    </Txt>
+                  ) : r.prev === 0 && prevSpent > 0 ? <Txt variant="caption">baru bulan ini</Txt> : null}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      {/* Tren 3 bulan */}
+      <SectionTitle>3 bulan terakhir</SectionTitle>
+      <View style={styles.trend} accessible accessibilityLabel={trend.map((t) => `${t.label} ${formatRupiah(t.value)}`).join(', ')}>
+        {trend.map((t) => (
+          <View key={t.label} style={styles.trendCol}>
+            <Txt variant="caption" color={t.current ? colors.ink : colors.muted} style={{ fontFamily: fonts.semibold }}>
+              {formatCompact(t.value)}
+            </Txt>
+            <View style={[styles.trendBar, {
+              height: Math.max(4, (t.value / trendMax) * 110),
+              backgroundColor: t.current ? colors.accent : 'rgba(212,175,97,0.35)',
+            }]} />
+            <Txt variant="caption" color={t.current ? colors.ink : colors.muted}>{t.label}</Txt>
+          </View>
+        ))}
+      </View>
+
+      {/* Siapa membayar */}
+      {scope !== 'private' && partner && sharedSpent.length ? (
+        <>
+          <SectionTitle>Dompet bersama, siapa bayar</SectionTitle>
+          <View style={styles.split}>
+            <Person emoji={couple.data?.members.find((m) => m.id === uid)?.avatar_emoji ?? '🙂'} name="Kamu" amount={mine} total={mine + theirs} />
+            <Person emoji={partner.avatar_emoji} name={partner.display_name} amount={theirs} total={mine + theirs} />
+          </View>
+        </>
+      ) : null}
+
+      {/* Terbesar */}
+      {top.length ? (
+        <>
+          <SectionTitle right={
+            <Pressable onPress={() => router.navigate('/transactions')} hitSlop={10}>
+              <Txt variant="label" color={colors.accent}>Semua transaksi</Txt>
+            </Pressable>
+          }>Paling besar</SectionTitle>
+          <View style={{ gap: space.sm }}>
+            {top.map((t, i) => {
+              const cat = getCategory(t.category_slug);
+              return (
+                <View key={`${t.occurred_at}-${i}`} style={styles.topRow}>
+                  <Text style={{ fontSize: 20 }}>{cat.emoji}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Txt variant="heading" numberOfLines={1}>{t.note || cat.name}</Txt>
+                    <Txt variant="caption" numberOfLines={1}>{new Date(t.occurred_at).getDate()} {monthName(month)}, {walletName(t.wallet_id)}</Txt>
+                  </View>
+                  <Txt variant="amount">{formatRupiah(t.amount)}</Txt>
+                </View>
+              );
+            })}
+          </View>
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+function Stat({ label, value, color = colors.ink }: { label: string; value: string; color?: string }) {
+  return (
+    <View style={styles.stat}>
+      <Txt variant="caption">{label}</Txt>
+      <Txt variant="subtitle" color={color} numberOfLines={1} adjustsFontSizeToFit>{value}</Txt>
+    </View>
+  );
+}
+
+function Person({ emoji, name, amount, total }: { emoji: string; name: string; amount: number; total: number }) {
+  return (
+    <View style={styles.person}>
+      <Text style={{ fontSize: 22 }}>{emoji}</Text>
+      <Txt variant="label" numberOfLines={1}>{name}</Txt>
+      <Txt variant="subtitle">{formatCompact(amount)}</Txt>
+      <Txt variant="caption">{total ? Math.round((amount / total) * 100) : 0}%</Txt>
+    </View>
+  );
+}
+
+type Asked = { id: number; question: string; answer?: AiAnswer; error?: string };
+
+/** Ringkasan & tanya-jawab Gemini. Hanya dijalankan saat diminta (hemat kuota). */
+function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknown; hasData: boolean }) {
+  const [summary, setSummary] = useState<AiAnswer | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [asked, setAsked] = useState<Asked[]>([]);
+  const [q, setQ] = useState('');
+  const seq = useRef(0);
+
+  const summarize = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setSummary(await askCouplet({ mode: 'summary', context: build() }));
+    } catch (e) {
+      setError(assistantErrorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const ask = async (question: string) => {
+    const text = question.trim();
+    if (!text) return;
+    const id = ++seq.current;
+    setQ('');
+    setAsked((a) => [{ id, question: text }, ...a].slice(0, 5));
+    try {
+      const answer = await askCouplet({ mode: 'question', question: text, context: build() });
+      setAsked((a) => a.map((x) => (x.id === id ? { ...x, answer } : x)));
+    } catch (e) {
+      setAsked((a) => a.map((x) => (x.id === id ? { ...x, error: assistantErrorMessage(e) } : x)));
+    }
+  };
+
+  return (
+    <View style={styles.ai}>
+      <View style={{ gap: 2 }}>
+        <Txt variant="heading" color={colors.sharedDeep}>✦ Couplet AI</Txt>
+        <Txt variant="caption">Gemini hanya membaca ringkasan angka, bukan seluruh catatanmu.</Txt>
+      </View>
+
+      {summary ? (
+        <View style={{ gap: space.sm }}>
+          <Txt variant="body" style={{ fontFamily: fonts.semibold, lineHeight: 22 }}>{summary.answer}</Txt>
+          {summary.points.map((p, i) => (
+            <View key={i} style={styles.point}>
+              <View style={styles.pointDot} />
+              <Txt variant="body" color={colors.inkSoft} style={{ flex: 1, fontSize: 14, lineHeight: 20 }}>{p}</Txt>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Pressable onPress={summarize} disabled={!ready || loading || !hasData} accessibilityRole="button"
+          style={({ pressed }) => [styles.aiBtn, (!ready || !hasData) && { opacity: 0.45 }, pressed && { opacity: 0.8 }]}>
+          {loading ? <ActivityIndicator color={colors.onInk} /> : (
+            <Txt variant="heading" color={colors.onInk}>{hasData ? 'Ringkas bulan ini' : 'Belum ada data untuk diringkas'}</Txt>
+          )}
+        </Pressable>
+      )}
+      {error ? <Txt variant="caption" color={colors.danger}>{error}</Txt> : null}
+
+      <View style={styles.askRow}>
+        <TextInput value={q} onChangeText={setQ} placeholder="Tanya, mis. berapa habis buat makan?"
+          placeholderTextColor={colors.muted} style={styles.askInput} returnKeyType="send"
+          onSubmitEditing={() => ask(q)} editable={ready} />
+        <Pressable onPress={() => ask(q)} disabled={!q.trim() || !ready} style={[styles.askSend, !q.trim() && { opacity: 0.35 }]}
+          accessibilityLabel="Kirim pertanyaan">
+          <Ionicons name="arrow-up" size={18} color={colors.onInk as string} />
+        </Pressable>
+      </View>
+      {asked.length === 0 ? (
+        <View style={styles.chips}>
+          {QUESTIONS.map((s) => (
+            <Pressable key={s} onPress={() => ask(s)} disabled={!ready} style={styles.chip}>
+              <Txt variant="caption" color={colors.inkSoft}>{s}</Txt>
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <View style={{ gap: space.md }}>
+          {asked.map((a) => (
+            <View key={a.id} style={{ gap: 4 }}>
+              <Txt variant="label" color={colors.muted}>{a.question}</Txt>
+              {a.answer ? (
+                <>
+                  <Txt variant="body" style={{ fontSize: 14.5, lineHeight: 21 }}>{a.answer.answer}</Txt>
+                  {a.answer.points.map((p, i) => (
+                    <Txt key={i} variant="body" color={colors.inkSoft} style={{ fontSize: 14, lineHeight: 20 }}>• {p}</Txt>
+                  ))}
+                </>
+              ) : a.error ? <Txt variant="caption" color={colors.danger}>{a.error}</Txt> : (
+                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                  <ActivityIndicator size="small" color={colors.muted} />
+                  <Txt variant="caption">Menghitung…</Txt>
+                </View>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  monthRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
+  arrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  changeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stats: { flexDirection: 'row', gap: space.sm },
+  stat: {
+    flex: 1, gap: 2, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface,
+    borderWidth: 1, borderColor: colors.border,
+  },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
+  barTrack: { height: 8, borderRadius: radius.pill, backgroundColor: colors.track, overflow: 'hidden' },
+  bar: { height: '100%', borderRadius: 4, backgroundColor: colors.accent },
+  trend: {
+    flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', height: 170, paddingTop: space.md,
+    borderBottomWidth: 1, borderBottomColor: colors.border,
+  },
+  trendCol: { alignItems: 'center', gap: 6, width: 72, justifyContent: 'flex-end' },
+  trendBar: { width: 34, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  split: { flexDirection: 'row', gap: space.sm },
+  person: {
+    flex: 1, alignItems: 'center', gap: 2, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface,
+    borderWidth: 1, borderColor: colors.border,
+  },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 4 },
+  ai: {
+    gap: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface,
+    borderWidth: 1, borderColor: 'rgba(212,175,97,0.35)',
+  },
+  aiBtn: { height: 50, borderRadius: radius.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  point: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  pointDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent, marginTop: 8 },
+  askRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+  askInput: {
+    flex: 1, height: 44, borderRadius: radius.pill, backgroundColor: colors.bg, paddingHorizontal: space.lg,
+    fontFamily: fonts.medium, fontSize: 14.5, color: colors.ink, borderWidth: 1, borderColor: colors.border,
+  },
+  askSend: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: colors.border },
+});

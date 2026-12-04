@@ -34,6 +34,7 @@ couplet/
 │   ├── functions/_shared/ai.ts      # verifikasi user, batas harian, panggilan Gemini
 │   ├── functions/parse-expense/     # Edge Function: kalimat → transaksi
 │   ├── functions/scan-receipt/      # Edge Function: foto struk → transaksi (gambar tidak disimpan)
+│   ├── functions/ask-couplet/       # Edge Function: ringkasan bulanan & tanya-jawab (input = ringkasan angka)
 │   └── tests/                       # uji privasi RLS (22 skenario) + runner
 ├── docs/ARCHITECTURE.md
 └── .env.example                     # EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_KEY
@@ -132,3 +133,17 @@ Fase 1: **email + password** (paling mudah dites di simulator, tanpa deep link/S
 1. ✅ Scan struk: kamera/galeri → Edge Function `scan-receipt` (Gemini) → toko, total, tanggal, kategori → 1 tap
 2. ✅ Speed keypad + kalkulator (tanpa `eval`, 19 unit test), tombol `000`, Hari ini/Kemarin
 3. ✅ Kalender keuangan: heatmap pengeluaran harian, hari paling boros, detail per tanggal
+
+## 10. Status Fase 3
+
+1. ✅ Dompet tambahan (GoPay, OVO, DANA, ShopeePay, LinkAja, bank, tunai) bertipe pribadi/bersama → RLS dompet lama langsung berlaku.
+   Dompet Pribadi/Bersama lama = `is_main`. Dibuat lewat RPC `create_wallet` (pemilik diisi dari sesi), dihapus lewat `delete_wallet` (diarsipkan bila sudah ada transaksi).
+2. ✅ Saldo = `opening_balance` + pemasukan − pengeluaran (`wallet_balances()`, security invoker → RLS).
+3. ✅ Pindah saldo (`transfer_funds`): dua baris dengan `transfer_id` sama, kategori `transfer`, tidak dihitung di budget/laporan.
+   Pindah dari dompet pribadi ke bersama menulis "Setoran ke dompet bersama", tanpa nama dompet pribadi.
+4. ✅ Tagihan rutin (`bills`): diingatkan di Beranda ≤3 hari sebelum jatuh tempo, `pay_bill` 1 tap, atau `run_auto_bills` (dipanggil saat app dibuka, `FOR UPDATE SKIP LOCKED` → tidak dobel walau berdua membuka bersamaan).
+5. ✅ Tabungan (`goals` + `goal_entries`): bersama/pribadi, progres, saran setoran per bulan.
+6. ✅ Laporan: per kategori vs bulan lalu di tanggal yang sama, tren 3 bulan, siapa bayar berapa, transaksi terbesar.
+7. ✅ Couplet AI (`ask-couplet`): ringkasan bulanan + tanya-jawab, juga dari kotak Catat. HP mengirim ringkasan angka
+   (`buildAiContext`, tanpa id) dari data yang sudah disaring RLS; tidak ada data pasangan yang privat ikut terkirim.
+8. ✅ Uji privasi Fase 3: `supabase/tests/rls_phase3_test.sql` (dompet, saldo, transfer, tabungan, tagihan, orang asing, anon).

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Txt } from '@/components/ui';
@@ -11,6 +11,8 @@ import { colors, DOCK_GAP, DOCK_HEIGHT, fonts, radius, shadow, space } from '@/t
 const ITEMS: Record<string, { label: string; icon: keyof typeof Ionicons.glyphMap; iconActive: keyof typeof Ionicons.glyphMap }> = {
   index: { label: 'Beranda', icon: 'home-outline', iconActive: 'home' },
   transactions: { label: 'Transaksi', icon: 'receipt-outline', iconActive: 'receipt' },
+  report: { label: 'Laporan', icon: 'pie-chart-outline', iconActive: 'pie-chart' },
+  plan: { label: 'Rencana', icon: 'flag-outline', iconActive: 'flag' },
 };
 
 const tap = () => {
@@ -23,6 +25,8 @@ const tap = () => {
  */
 export function Dock({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  // Di layar sempit tombol tengah cukup ikon "+" supaya 4 tab tetap muat
+  const wide = useWindowDimensions().width >= 400;
   const routes = state.routes.filter((r) => r.name in ITEMS);
   const activeName = state.routes[state.index]?.name;
 
@@ -50,34 +54,37 @@ export function Dock({ state, navigateToTab }: BottomTabBarProps) {
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, DOCK_GAP) + 4 }]}>
       <View style={styles.dock}>
         {tab('index')}
+        {tab('transactions')}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Catat transaksi"
           onPress={() => { tap(); router.push('/quick-add'); }}
           onLongPress={() => { tap(); router.push({ pathname: '/quick-add', params: { mode: 'keypad' } }); }}
-          style={({ pressed }) => [styles.add, pressed && { transform: [{ scale: 0.95 }] }]}>
-          <Ionicons name="add" size={22} color={colors.onInk} />
-          <Txt style={styles.addLabel} color={colors.onInk}>Catat</Txt>
+          style={({ pressed }) => [styles.add, !wide && styles.addRound, pressed && { transform: [{ scale: 0.95 }] }]}>
+          <Ionicons name="add" size={wide ? 22 : 28} color={colors.onInk} />
+          {wide ? <Txt style={styles.addLabel} color={colors.onInk}>Catat</Txt> : null}
         </Pressable>
-        {tab('transactions')}
+        {tab('report')}
+        {tab('plan')}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: space.xl, right: space.xl, alignItems: 'center' },
+  wrap: { position: 'absolute', left: space.lg, right: space.lg, alignItems: 'center' },
   dock: {
     height: DOCK_HEIGHT, width: '100%', maxWidth: 420, borderRadius: radius.pill, backgroundColor: colors.dock,
     borderWidth: 1, borderColor: 'rgba(212,175,97,0.28)',
-    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, ...shadow.dock,
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, ...shadow.dock,
   },
   tab: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', gap: 1 },
-  tabLabel: { fontSize: 11, lineHeight: 14 },
+  tabLabel: { fontSize: 10.5, lineHeight: 14 },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.accent, marginTop: 2 },
   add: {
     height: 48, paddingHorizontal: 22, borderRadius: radius.pill, backgroundColor: colors.shared,
     flexDirection: 'row', alignItems: 'center', gap: 6,
   },
+  addRound: { width: 52, height: 52, paddingHorizontal: 0, justifyContent: 'center', borderRadius: 26, marginHorizontal: 2 },
   addLabel: { fontFamily: fonts.bold, fontSize: 16 },
 });

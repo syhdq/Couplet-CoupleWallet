@@ -1,4 +1,9 @@
-export type MinimalTx = { amount: number; kind: 'expense' | 'income'; occurred_at: string };
+export type MinimalTx = { amount: number; kind: 'expense' | 'income'; occurred_at: string; category_slug?: string };
+
+/** Pengeluaran sungguhan (pindah saldo antar dompet tidak dihitung). */
+export const isSpending = (t: MinimalTx) => t.kind === 'expense' && t.category_slug !== 'transfer';
+/** Pemasukan sungguhan (saldo yang masuk dari dompet lain tidak dihitung). */
+export const isEarning = (t: MinimalTx) => t.kind === 'income' && t.category_slug !== 'transfer';
 
 export function startOfMonth(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -19,7 +24,7 @@ export function daysLeftIncludingToday(d: Date): number {
 
 export function sumExpenses(txs: MinimalTx[], from?: Date, to?: Date): number {
   return txs.reduce((s, t) => {
-    if (t.kind !== 'expense') return s;
+    if (!isSpending(t)) return s;
     const at = new Date(t.occurred_at);
     if (from && at < from) return s;
     if (to && at >= to) return s;

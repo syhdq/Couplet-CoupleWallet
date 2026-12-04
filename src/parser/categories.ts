@@ -1,7 +1,7 @@
 // Harus sinkron dengan supabase/migrations/20261203000002_categories.sql
 export type CategorySlug =
   | 'makan' | 'kopi' | 'belanja' | 'rumah' | 'transport' | 'tagihan' | 'kesehatan'
-  | 'hiburan' | 'fashion' | 'anak' | 'hadiah' | 'pemasukan' | 'lainnya';
+  | 'hiburan' | 'fashion' | 'anak' | 'hadiah' | 'pemasukan' | 'lainnya' | 'transfer';
 
 export type Category = { slug: CategorySlug; name: string; emoji: string; color: string };
 
@@ -19,7 +19,12 @@ export const CATEGORIES: Category[] = [
   { slug: 'hadiah', name: 'Hadiah & Sosial', emoji: '🎁', color: '#E63946' },
   { slug: 'pemasukan', name: 'Pemasukan', emoji: '💰', color: '#2D6A4F' },
   { slug: 'lainnya', name: 'Lainnya', emoji: '✨', color: '#8D99AE' },
+  // Pindah saldo antar dompet: bukan pengeluaran/pemasukan, tidak bisa dipilih manual
+  { slug: 'transfer', name: 'Pindah saldo', emoji: '🔁', color: '#8D99AE' },
 ];
+
+/** Kategori yang boleh dipilih pengguna saat mencatat. */
+export const PICKABLE_CATEGORIES = CATEGORIES.filter((c) => c.slug !== 'transfer');
 
 const BY_SLUG = new Map(CATEGORIES.map((c) => [c.slug, c]));
 

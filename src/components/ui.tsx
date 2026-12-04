@@ -141,6 +141,25 @@ export function Field({ label, hint, style, ...rest }: TextInputProps & { label?
   );
 }
 
+/** Input nominal Rupiah: ketik angka, tampil "Rp35.000". value = angka (0 = kosong). */
+export function MoneyField({ value, onChange, allowNegative, ...rest }: Omit<TextInputProps, 'value' | 'onChangeText' | 'onChange'> & {
+  label?: string; hint?: string; value: number; onChange: (n: number) => void; allowNegative?: boolean;
+}) {
+  const neg = allowNegative && value < 0;
+  return (
+    <Field
+      {...rest}
+      value={value ? (neg ? '−' : '') + 'Rp' + Math.abs(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''}
+      onChangeText={(t) => {
+        const n = Number(t.replace(/\D/g, '')) || 0;
+        onChange(allowNegative && /^[-−]/.test(t.trim()) ? -n : n);
+      }}
+      keyboardType={allowNegative ? 'numbers-and-punctuation' : 'number-pad'}
+      placeholder={rest.placeholder ?? 'Rp0'}
+    />
+  );
+}
+
 // ───────────────────────── Pills (filter) ───────────────
 export function Pills<T extends string>({
   value, options, onChange,

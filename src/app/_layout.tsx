@@ -79,6 +79,11 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="quick-add" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="wallet-new" />
+        <Stack.Screen name="wallet/[id]" />
+        <Stack.Screen name="goal-new" />
+        <Stack.Screen name="goal/[id]" />
+        <Stack.Screen name="bill-new" />
       </Stack.Protected>
     </Stack>
   );

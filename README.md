@@ -24,6 +24,7 @@ Dashboard → **SQL Editor** → New query → tempel isi file berikut **berurut
 3. `supabase/migrations/20261203000003_ai_usage.sql`
 4. `supabase/migrations/20261203000004_ensure_profile.sql`
 5. `supabase/migrations/20261203000005_explicit_grants.sql`
+6. `supabase/migrations/20261205000006_phase3.sql` (dompet tambahan, pindah saldo, tabungan, tagihan rutin)
 
 **Opsi B — Supabase CLI:**
 ```bash
@@ -36,7 +37,7 @@ npx supabase link --project-ref mvarkdkvxlfxmssfgtfb
 npx supabase db push
 ```
 
-### c. Deploy AI: parser kalimat & scan struk (Gemini)
+### c. Deploy AI: parser kalimat, scan struk & asisten (Gemini)
 Ambil API key di Google AI Studio, lalu (butuh `login` + `link` dari Opsi B):
 ```bash
 npx supabase functions deploy parse-expense
@@ -45,12 +46,16 @@ npx supabase functions deploy parse-expense
 npx supabase functions deploy scan-receipt
 ```
 ```bash
+npx supabase functions deploy ask-couplet
+```
+```bash
 npx supabase secrets set GEMINI_API_KEY=isi_key_kamu_di_sini
 ```
 Opsional ganti model: `npx supabase secrets set GEMINI_MODEL=gemini-3.8-flash`
 
 > Tanpa langkah c pun app tetap jalan: parser lokal menangani kalimat umum ("kopi 35rb", "galon 22rb"), AI hanya dipanggil untuk kalimat yang ambigu. Scan struk butuh `scan-receipt` + `GEMINI_API_KEY`; foto struk hanya dikirim ke Gemini untuk dibaca, tidak disimpan.
-> Batas pemakaian AI: 200 per orang per hari; satu scan struk dihitung 3.
+> Asisten (`ask-couplet`) hanya menerima ringkasan angka yang dihitung di HP dari data yang boleh dilihat penggunanya, bukan isi database.
+> Batas pemakaian AI: 200 per orang per hari; scan struk dihitung 3, ringkasan bulanan 2, pertanyaan 1.
 
 ---
 
@@ -85,6 +90,11 @@ Lalu tekan **`i`** (iOS Simulator) atau **`a`** (Android Emulator). Expo Go akan
 - **Beranda** → kartu dompet bertumpuk: geser kartu atau ketuk kartu belakang untuk ganti dompet. Jatah Aman Hari Ini = (budget − terpakai sebelum hari ini) ÷ sisa hari, dikurangi pengeluaran hari ini.
 - **Transaksi** → filter Semua / Bersama / Pribadi per bulan. Tekan lama untuk hapus (hanya transaksi yang kamu catat).
 - **Kalender keuangan** (ikon kalender di Transaksi) → tanggal makin emas = makin boros, daftar 3 hari paling boros, ketuk tanggal untuk lihat isinya.
+- **Dompet lain** (Beranda, di bawah aksi cepat) → tambah GoPay, OVO, DANA, ShopeePay, LinkAja, rekening bank, atau tunai, dengan saldo awal. Pilih *Hanya aku* (privat) atau *Kami berdua*. Ketuk kartunya untuk lihat saldo, riwayat, **Pindah saldo** (top up / tarik, tidak dihitung pengeluaran), atau samakan saldo.
+- Saat mencatat, sebut dompetnya di kalimat: `martabak 45rb pakai gopay` → otomatis ke GoPay. Atau pilih di baris *Atau pakai* di bawah tombol Bersama/Pribadi.
+- **Rencana** (tab) → **Tagihan rutin**: listrik, internet, cicilan; diingatkan di Beranda menjelang jatuh tempo, bayar 1 tap, atau *Catat otomatis*. **Tabungan**: target bersama/pribadi dengan progres dan saran setoran per bulan.
+- **Laporan** (tab) → pengeluaran per kategori, dibanding bulan lalu di tanggal yang sama, tren 3 bulan, siapa bayar berapa, transaksi terbesar. **Couplet AI**: ringkasan bulan ini dan tanya-jawab.
+- Bertanya juga bisa langsung di layar Catat: `berapa total kopi bulan ini?`, `bulan ini paling boros di mana?`
 - **Avatar di kanan atas** → Pengaturan: budget bulanan, profil, tombol dompet utama, kode undangan.
 
 ---
@@ -93,13 +103,15 @@ Lalu tekan **`i`** (iOS Simulator) atau **`a`** (Android Emulator). Expo Go akan
 
 - **"Failed to download remote update" di Expo Go** → HP tidak bisa menjangkau Mac. Sambungkan Mac ke hotspot HP, lalu `npx expo start -c`. Atau `npx expo start --tunnel`.
 - **"ConfigError: package.json does not exist"** → Terminal belum di folder proyek: `cd ~/couplet` dulu.
+- **"Fitur ini butuh pembaruan database Fase 3"** → jalankan `npx supabase db push`, atau file `20261205000006_phase3.sql` di SQL Editor.
+- **"Asisten AI belum aktif"** → `npx supabase functions deploy ask-couplet` (dan `GEMINI_API_KEY` sudah di-set).
 - **"permission denied for table ..."** → migration `20261203000005_explicit_grants.sql` belum dijalankan.
 - **"Gagal memuat data"** → baca baris *Detail* di layar. Umumnya migration belum dijalankan semua (lihat langkah 1b).
 
 ## 5. Pengujian
 
 ```bash
-npm test             # unit test parser, Safe-to-Spend, kalkulator keypad, kalender (vitest)
+npm test             # unit test parser, Safe-to-Spend, kalkulator, kalender, tagihan, laporan (vitest)
 ```
 ```bash
 npm run typecheck && npx eslint .
@@ -111,14 +123,14 @@ npm run test:db      # uji privasi RLS di Postgres lokal (set PGHOST/PGPORT/PGUS
 ## 6. Struktur
 
 ```
-src/app/            layar (Expo Router): (auth) · (onboarding) · (tabs) · quick-add · settings
-src/features/       data (TanStack Query + Supabase), sesi, AI, realtime
+src/app/            layar (Expo Router): (auth) · (onboarding) · (tabs: beranda, transaksi, laporan, rencana) · quick-add · wallet · goal · bill · settings
+src/features/       data (TanStack Query + Supabase), sesi, AI, asisten, realtime
 src/parser/         parser kalimat lokal + kamus kategori
-src/lib/            supabase client, budget/Safe-to-Spend, format Rupiah & tanggal
-supabase/           migrations (skema + RLS), Edge Function parse-expense & scan-receipt, uji RLS
+src/lib/            supabase client, budget/Safe-to-Spend, laporan & konteks AI, tagihan, format Rupiah & tanggal
+supabase/           migrations (skema + RLS), Edge Function parse-expense, scan-receipt & ask-couplet, uji RLS
 ```
 
 ## Keamanan
 
 - Di app hanya ada **URL + publishable key** Supabase (memang publik). Jangan pernah menaruh `service_role`/secret key atau `GEMINI_API_KEY` di `.env` app.
-- Semua aturan privasi ada di `supabase/migrations/20261203000001_init.sql` dan diuji oleh `supabase/tests/rls_privacy_test.sql`.
+- Semua aturan privasi ada di `supabase/migrations/20261203000001_init.sql` dan diuji oleh `supabase/tests/rls_privacy_test.sql` dan `rls_phase3_test.sql`.

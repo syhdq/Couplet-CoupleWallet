@@ -1,0 +1,224 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { TxRow } from '@/components/TxRow';
+import { BackButton, Button, Divider, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
+import {
+  useCouple, useDeleteTransaction, useDeleteWallet, useTransfer, useUpdateWallet, useWalletBalances,
+  useWalletTransactions, useWallets,
+} from '@/features/data';
+import { friendlyError } from '@/features/errors';
+import { useUserId } from '@/features/session';
+import type { Transaction, Wallet } from '@/features/types';
+import { dayLabel } from '@/lib/dates';
+import { formatRupiah } from '@/lib/money';
+import { getProvider } from '@/lib/providers';
+import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
+
+type Panel = null | 'transfer' | 'edit';
+
+const confirm = (title: string, msg: string, ok: string, run: () => void) => {
+  if (Platform.OS === 'web') { if (window.confirm(`${title}\n${msg}`)) run(); return; }
+  Alert.alert(title, msg, [{ text: 'Batal', style: 'cancel' }, { text: ok, style: 'destructive', onPress: run }]);
+};
+const notify = (title: string, msg: string) => (Platform.OS === 'web' ? window.alert(msg) : Alert.alert(title, msg));
+
+export default function WalletDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const uid = useUserId();
+  const wallets = useWallets();
+  const balances = useWalletBalances();
+  const txs = useWalletTransactions(id);
+  const couple = useCouple();
+  const delTx = useDeleteTransaction();
+  const delWallet = useDeleteWallet();
+  const [panel, setPanel] = useState<Panel>(null);
+
+  const wallet = wallets.data?.byId.get(id ?? '');
+  if (!wallet) {
+    return (
+      <Screen>
+        <BackButton onPress={() => router.back()} />
+        <Txt color={colors.muted}>{wallets.isLoading ? 'Memuat dompet…' : 'Dompet tidak ditemukan.'}</Txt>
+      </Screen>
+    );
+  }
+
+  const p = getProvider(wallet.provider);
+  const wc = walletColor(wallet.type);
+  const balance = balances.data?.get(wallet.id) ?? wallet.opening_balance;
+  const profiles = new Map((couple.data?.members ?? []).map((m) => [m.id, m]));
+
+  const removeWallet = () =>
+    confirm('Hapus dompet?', `${wallet.name} akan dihapus. Kalau sudah ada transaksinya, dompet diarsipkan dan riwayatnya tetap tersimpan.`, 'Hapus',
+      () => delWallet.mutate(wallet.id, {
+        onSuccess: () => router.back(),
+        onError: (e) => notify('Gagal', friendlyError(e)),
+      }));
+
+  const removeTx = (t: Transaction) => {
+    if (t.created_by !== uid) return notify('Tidak bisa dihapus', 'Hanya pencatatnya yang bisa menghapus transaksi ini.');
+    confirm('Hapus transaksi?', `${t.note}, ${formatRupiah(t.amount)}${t.transfer_id ? '\nKedua sisi pindah saldo ikut terhapus.' : ''}`, 'Hapus',
+      () => delTx.mutate(t, { onError: (e) => notify('Gagal', friendlyError(e)) }));
+  };
+
+  return (
+    <Screen>
+      <View style={styles.header}>
+        <BackButton onPress={() => router.back()} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="caption">{wallet.type === 'private' ? '🔒 Hanya kamu' : '💑 Dompet bersama'}</Txt>
+          <Txt variant="subtitle" numberOfLines={1}>{wallet.name}</Txt>
+        </View>
+      </View>
+
+      <View style={[styles.hero, { borderColor: p.color + '66' }]}>
+        <View style={[styles.stripe, { backgroundColor: p.color }]} />
+        <Text style={{ fontSize: 30 }}>{wallet.emoji || p.emoji}</Text>
+        <Txt variant="caption">Saldo</Txt>
+        <Txt variant="display" color={balance < 0 ? colors.danger : colors.ink} numberOfLines={1} adjustsFontSizeToFit>
+          {formatRupiah(balance)}
+        </Txt>
+        <Txt variant="caption">Saldo awal {formatRupiah(wallet.opening_balance)}, ditambah pemasukan, dikurangi pengeluaran.</Txt>
+      </View>
+
+      <View style={styles.actions}>
+        <Action icon="add" label="Catat" color={wc.fg}
+          onPress={() => router.push({ pathname: '/quick-add', params: { walletId: wallet.id, wallet: wallet.type } })} />
+        <Action icon="swap-horizontal" label="Pindah saldo" color={wc.fg} active={panel === 'transfer'}
+          onPress={() => setPanel(panel === 'transfer' ? null : 'transfer')} />
+        <Action icon="create-outline" label="Ubah" color={wc.fg} active={panel === 'edit'}
+          onPress={() => setPanel(panel === 'edit' ? null : 'edit')} />
+        {!wallet.is_main ? <Action icon="trash-outline" label="Hapus" color={colors.danger} onPress={removeWallet} /> : null}
+      </View>
+
+      {panel === 'transfer' ? (
+        <TransferPanel wallet={wallet} others={(wallets.data?.all ?? []).filter((w) => w.id !== wallet.id && !w.archived)}
+          balance={balance} onDone={() => setPanel(null)} />
+      ) : null}
+      {panel === 'edit' ? <EditPanel wallet={wallet} balance={balance} onDone={() => setPanel(null)} /> : null}
+
+      <Txt variant="subtitle" style={{ marginTop: space.sm }}>Riwayat</Txt>
+      {txs.isLoading ? <Txt color={colors.muted}>Memuat…</Txt> : (txs.data ?? []).length === 0 ? (
+        <Txt variant="caption">Belum ada transaksi. Catat dari tombol Catat, atau tulis “{wallet.name.toLowerCase()}” di kalimat chat.</Txt>
+      ) : (
+        <View>
+          {(txs.data ?? []).map((t, i) => (
+            <View key={t.id}>
+              {i > 0 && dayLabel(new Date(t.occurred_at)) !== dayLabel(new Date(txs.data![i - 1].occurred_at)) ? (
+                <Txt variant="label" style={{ paddingTop: space.md }}>{dayLabel(new Date(t.occurred_at))}</Txt>
+              ) : i === 0 ? <Txt variant="label">{dayLabel(new Date(t.occurred_at))}</Txt> : <Divider inset={60} />}
+              <TxRow tx={t} walletType={wallet.type} author={profiles.get(t.created_by)} isMine={t.created_by === uid}
+                onLongPress={() => removeTx(t)} />
+            </View>
+          ))}
+        </View>
+      )}
+    </Screen>
+  );
+}
+
+function Action({ icon, label, color, onPress, active }: {
+  icon: keyof typeof Ionicons.glyphMap; label: string; color: string; onPress: () => void; active?: boolean;
+}) {
+  return (
+    <Pressable onPress={onPress} style={styles.action} accessibilityRole="button" accessibilityLabel={label}>
+      <View style={[styles.actionIcon, active && { backgroundColor: colors.sharedSoft, borderColor: color }]}>
+        <Ionicons name={icon} size={20} color={color} />
+      </View>
+      <Txt variant="caption" color={colors.inkSoft} style={{ fontFamily: fonts.semibold }}>{label}</Txt>
+    </Pressable>
+  );
+}
+
+function TransferPanel({ wallet, others, balance, onDone }: { wallet: Wallet; others: Wallet[]; balance: number; onDone: () => void }) {
+  const transfer = useTransfer();
+  const [dir, setDir] = useState<'out' | 'in'>('out');
+  const [target, setTarget] = useState<string | null>(null);
+  const [amount, setAmount] = useState(0);
+  const crossesToShared = (from: Wallet, to: Wallet) => from.type === 'private' && to.type === 'shared';
+  const targetWallet = others.find((w) => w.id === target);
+
+  const submit = () => {
+    if (!targetWallet) return;
+    const [from, to] = dir === 'out' ? [wallet.id, targetWallet.id] : [targetWallet.id, wallet.id];
+    transfer.mutate({ from, to, amount }, { onSuccess: () => { setAmount(0); onDone(); } });
+  };
+
+  return (
+    <View style={styles.panel}>
+      <Pills<'out' | 'in'>
+        value={dir}
+        onChange={setDir}
+        options={[{ value: 'out', label: `Kirim dari ${wallet.name}` }, { value: 'in', label: `Isi ${wallet.name}` }]}
+      />
+      <Txt variant="label">{dir === 'out' ? 'Ke dompet' : 'Dari dompet'}</Txt>
+      <View style={styles.targets}>
+        {others.map((w) => {
+          const on = w.id === target;
+          return (
+            <Pressable key={w.id} onPress={() => setTarget(w.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+              style={[styles.target, on && { borderColor: colors.accent, backgroundColor: colors.sharedSoft }]}>
+              <Text style={{ fontSize: 14 }}>{w.emoji}</Text>
+              <Txt variant="label" color={on ? colors.sharedDeep : colors.ink}>{w.name}</Txt>
+              <Text style={{ fontSize: 10 }}>{w.type === 'private' ? '🔒' : '💑'}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <MoneyField value={amount} onChange={setAmount} placeholder="Nominal"
+        hint={dir === 'out' && amount > balance ? `Lebih dari saldo (${formatRupiah(balance)}). Tetap bisa disimpan.` : undefined} />
+      {targetWallet && (dir === 'out' ? crossesToShared(wallet, targetWallet) : crossesToShared(targetWallet, wallet)) ? (
+        <Txt variant="caption" style={{ fontSize: 13, lineHeight: 19 }}>
+          Pasanganmu akan melihat “Setoran ke dompet bersama”. Nama dompet pribadimu tidak ikut terlihat.
+        </Txt>
+      ) : null}
+      <Txt variant="caption" style={{ fontSize: 13, lineHeight: 19 }}>Pindah saldo tidak dihitung sebagai pengeluaran.</Txt>
+      <ErrorText>{transfer.error ? friendlyError(transfer.error) : null}</ErrorText>
+      <Button title="Pindahkan" loading={transfer.isPending} disabled={!target || amount <= 0} onPress={submit} />
+    </View>
+  );
+}
+
+function EditPanel({ wallet, balance, onDone }: { wallet: Wallet; balance: number; onDone: () => void }) {
+  const update = useUpdateWallet();
+  const [name, setName] = useState(wallet.name);
+  const [actual, setActual] = useState(balance);
+  const save = () =>
+    update.mutate(
+      // Saldo awal digeser supaya saldo = angka yang diketik, tanpa membuat transaksi palsu
+      { id: wallet.id, name: name.trim(), opening_balance: wallet.opening_balance + (actual - balance) },
+      { onSuccess: onDone },
+    );
+  return (
+    <View style={styles.panel}>
+      {!wallet.is_main ? <Field label="Nama" value={name} onChangeText={setName} maxLength={40} /> : null}
+      <MoneyField label="Saldo sebenarnya" value={actual} onChange={setActual} allowNegative
+        hint="Samakan dengan saldo di aplikasi e-wallet atau m-banking." />
+      <ErrorText>{update.error ? friendlyError(update.error) : null}</ErrorText>
+      <Button title="Simpan" loading={update.isPending} disabled={!name.trim()} onPress={save} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  hero: {
+    borderRadius: radius.xl, padding: space.xl, gap: 4, backgroundColor: colors.surface, borderWidth: 1, overflow: 'hidden',
+  },
+  stripe: { position: 'absolute', top: 0, left: 0, right: 0, height: 4 },
+  actions: { flexDirection: 'row', gap: space.sm, justifyContent: 'space-around' },
+  action: { alignItems: 'center', gap: 6, width: 76 },
+  actionIcon: {
+    width: 50, height: 50, borderRadius: 25, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: colors.border,
+  },
+  panel: { gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, borderWidth: 1, borderColor: colors.border },
+  targets: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  target: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: radius.pill,
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg,
+  },
+});

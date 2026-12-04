@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Txt } from '@/components/ui';
-import { useAddTransaction, useDeleteTransaction, useWallets, walletLabel } from '@/features/data';
+import { WalletChips } from '@/components/WalletChips';
+import { useAddTransaction, useDeleteTransaction, useWalletBalances, useWallets, walletLabel } from '@/features/data';
 import { friendlyError } from '@/features/errors';
-import type { TxKind, WalletType } from '@/features/types';
+import type { TxKind, Wallet, WalletType } from '@/features/types';
 import { evaluate, formatExpr, hasOperator, pressKey } from '@/lib/calc';
 import { formatRupiah } from '@/lib/money';
-import { CATEGORIES, getCategory, type CategorySlug } from '@/parser/categories';
+import { matchWallet, stripWalletName } from '@/lib/walletMatch';
+import { PICKABLE_CATEGORIES as CATEGORIES, getCategory, type CategorySlug } from '@/parser/categories';
 import { parseQuickInput } from '@/parser/parseQuickInput';
 import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
 
@@ -26,14 +28,18 @@ const haptic = (kind: 'tap' | 'success') => {
   else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 };
 
-type Saved = { wallet: WalletType; txId: string; label: string };
+type Saved = { wallet: WalletType; name: string; txId: string; label: string };
 
 /**
  * Input manual cepat: ketik nominal (bisa dihitung, mis. 35000÷2), pilih kategori,
  * lalu satu ketukan ke Dompet Bersama atau Pribadi.
  */
-export function SpeedKeypad({ defaultWallet, initialKind = 'expense' }: { defaultWallet: WalletType; initialKind?: TxKind }) {
+export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWalletId }: {
+  defaultWallet: WalletType; initialKind?: TxKind; presetWalletId?: string;
+}) {
   const wallets = useWallets();
+  const balances = useWalletBalances();
+  const extras = wallets.data?.extras ?? [];
   const add = useAddTransaction();
   const del = useDeleteTransaction();
 
@@ -42,7 +48,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense' }: { defaul
   const [note, setNote] = useState('');
   const [picked, setPicked] = useState<CategorySlug | null>(initialKind === 'income' ? 'pemasukan' : null);
   const [yesterday, setYesterday] = useState(false);
-  const [saving, setSaving] = useState<WalletType | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +57,9 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense' }: { defaul
   // Kategori ditebak dari catatan sampai pengguna memilih sendiri
   const guessed = note.trim() ? parseQuickInput(note).categorySlug : 'lainnya';
   const category: CategorySlug = picked ?? (kind === 'income' ? 'pemasukan' : guessed);
+  // Dompet tambahan: disebut di catatan ("pakai gopay") atau dibuka dari layar dompet
+  const named = matchWallet(note, extras);
+  const highlightId = named?.id ?? (extras.some((w) => w.id === presetWalletId) ? presetWalletId : null);
 
   const press = (key: string) => {
     haptic('tap');
@@ -64,14 +73,14 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense' }: { defaul
     setPicked(next === 'income' ? 'pemasukan' : null);
   };
 
-  const save = (wallet: WalletType) => {
-    const w = wallet === 'shared' ? wallets.data?.shared : wallets.data?.private;
+  const save = (w: Wallet | null | undefined) => {
     if (!w || !valid) return;
-    setSaving(wallet);
+    setSaving(w.id);
     setError(null);
     const occurred = new Date();
     if (yesterday) occurred.setDate(occurred.getDate() - 1);
-    const label = note.trim() || getCategory(category).name;
+    const cleaned = named && named.id === w.id ? stripWalletName(note.trim(), named.name) : note.trim();
+    const label = cleaned || getCategory(category).name;
     add.mutate(
       {
         wallet_id: w.id, amount: amount!, kind, category_slug: category, note: label,
@@ -81,7 +90,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense' }: { defaul
       {
         onSuccess: (tx) => {
           haptic('success');
-          setSaved({ wallet, txId: tx.id, label: `${getCategory(category).emoji} ${label}, ${formatRupiah(amount!)}` });
+          setSaved({ wallet: w.type, name: w.is_main === false ? w.name : walletLabel(w.type), txId: tx.id, label: `${getCategory(category).emoji} ${label}, ${formatRupiah(amount!)}` });
           setExpr('');
           setNote('');
           setPicked(kind === 'income' ? 'pemasukan' : null);
@@ -99,7 +108,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense' }: { defaul
           <View style={[styles.saved, { backgroundColor: walletColor(saved.wallet).bg }]}>
             <Text style={{ fontSize: 16 }}>✅</Text>
             <View style={{ flex: 1 }}>
-              <Txt variant="label" color={walletColor(saved.wallet).deep}>Tersimpan di {walletLabel(saved.wallet)}</Txt>
+              <Txt variant="label" color={walletColor(saved.wallet).deep}>Tersimpan di {saved.name}</Txt>
               <Txt variant="caption" numberOfLines={1}>{saved.label}</Txt>
             </View>
             <Pressable hitSlop={10} onPress={() => del.mutate(saved.txId, { onSuccess: () => setSaved(null) })}>
@@ -181,20 +190,25 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense' }: { defaul
           </View>
         ))}
 
+        {extras.length ? (
+          <WalletChips wallets={extras} balances={balances.data} highlightId={highlightId} savingId={saving}
+            disabled={!valid || !!saving} onPick={save} label="Simpan ke dompet lain" />
+        ) : null}
         <View style={[styles.row, { marginTop: space.xs }]}>
           {(['shared', 'private'] as const).map((w) => {
             const c = walletColor(w);
-            const primary = w === defaultWallet;
+            const primary = w === defaultWallet && !highlightId;
+            const target = w === 'shared' ? wallets.data?.shared : wallets.data?.private;
             return (
               <Pressable
                 key={w}
                 disabled={!valid || !!saving}
-                onPress={() => save(w)}
+                onPress={() => save(target)}
                 style={({ pressed }) => [
                   styles.save, { backgroundColor: primary ? c.fg : c.bg },
                   !valid && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.97 }] },
                 ]}>
-                {saving === w ? (
+                {saving && saving === target?.id ? (
                   <ActivityIndicator color={primary ? colors.onInk : c.fg} />
                 ) : (
                   <Txt variant="heading" style={{ fontSize: 15 }} color={primary ? colors.onInk : c.deep}>

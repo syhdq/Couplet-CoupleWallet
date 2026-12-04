@@ -1,4 +1,4 @@
-import type { MinimalTx } from '@/lib/budget';
+import { isSpending, type MinimalTx } from './budget';
 
 /** Kalender bulan: array minggu, tiap minggu 7 sel (Senin..Minggu), null = di luar bulan. */
 export function monthGrid(month: Date): (number | null)[][] {
@@ -17,7 +17,7 @@ export function monthGrid(month: Date): (number | null)[][] {
 export function dailyExpenseTotals(txs: MinimalTx[]): Map<number, number> {
   const out = new Map<number, number>();
   for (const t of txs) {
-    if (t.kind !== 'expense') continue;
+    if (!isSpending(t)) continue;
     const d = new Date(t.occurred_at).getDate();
     out.set(d, (out.get(d) ?? 0) + t.amount);
   }

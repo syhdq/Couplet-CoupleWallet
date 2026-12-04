@@ -11,5 +11,6 @@ for mode in false true; do
   run() { psql -q -t -d "$DB" -v ON_ERROR_STOP=1 -v legacy_grants=$mode -f "$1"; }
   run tests/supabase_auth_stub.sql
   for f in migrations/*.sql; do run "$f"; done
-  run tests/rls_privacy_test.sql 2>&1 | grep -E 'OK|GAGAL|ERROR|LULUS'
+  run tests/rls_privacy_test.sql 2>&1 | grep -E "OK|GAGAL|ERROR|LULUS"
+  run tests/rls_phase3_test.sql 2>&1 | grep -E "OK|GAGAL|ERROR|LULUS"
 done

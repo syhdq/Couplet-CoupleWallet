@@ -57,7 +57,7 @@ export default function NewGoal() {
           {PRESETS.map((p) => (
             <Pressable key={p.name} onPress={() => { setName(p.name); setEmoji(p.emoji); }}
               style={[styles.chip, name === p.name && styles.chipOn]}>
-              <Txt variant="caption" color={name === p.name ? colors.sharedDeep : colors.inkSoft}>{p.emoji} {p.name}</Txt>
+              <Txt variant="caption" color={name === p.name ? colors.selectedInk : colors.inkSoft}>{p.emoji} {p.name}</Txt>
             </Pressable>
           ))}
         </View>
@@ -90,8 +90,8 @@ export default function NewGoal() {
           value={type}
           onChange={setType}
           options={[
-            { value: 'shared', label: '💑 Kami berdua', tint: colors.shared },
-            { value: 'private', label: '🔒 Hanya aku', tint: colors.private },
+            { value: 'shared', label: '💑 Kami berdua' },
+            { value: 'private', label: '🔒 Hanya aku' },
           ]}
         />
         <Txt variant="caption">
@@ -112,5 +112,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 40, justifyContent: 'center',
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
-  chipOn: { borderColor: colors.accent, backgroundColor: colors.sharedSoft },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.selectedSoft },
 });

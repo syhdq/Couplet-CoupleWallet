@@ -15,7 +15,7 @@ export function EmojiPicker({ value, onChange, emojis = AVATAR_EMOJIS, size = 54
           onPress={() => onChange(e)}
           accessibilityLabel={`Emoji ${e}`}
           style={[styles.cell, { width: size, height: size }, value === e && styles.active]}>
-          <Text style={{ fontSize: size * 0.48 }}>{e}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: size * 0.48 }}>{e}</Text>
         </Pressable>
       ))}
     </View>

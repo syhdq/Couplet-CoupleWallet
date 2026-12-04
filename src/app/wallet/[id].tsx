@@ -76,7 +76,7 @@ export default function WalletDetail() {
 
       <View style={[styles.hero, { borderColor: p.color + '66' }]}>
         <View style={[styles.stripe, { backgroundColor: p.color }]} />
-        <Text style={{ fontSize: 30 }}>{wallet.emoji || p.emoji}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 30 }}>{wallet.emoji || p.emoji}</Text>
         <Txt variant="caption">Saldo</Txt>
         <Txt variant="display" color={balance < 0 ? colors.danger : colors.ink} numberOfLines={1} adjustsFontSizeToFit>
           {formatRupiah(balance)}
@@ -117,7 +117,7 @@ export default function WalletDetail() {
       )}
 
       {!wallet.is_main ? (
-        <Button title="Hapus dompet" variant="ghost" loading={delWallet.isPending} onPress={removeWallet}
+        <Button title="Hapus dompet" variant="ghost" color={colors.danger} loading={delWallet.isPending} onPress={removeWallet}
           style={{ marginTop: space.lg }} />
       ) : null}
     </Screen>
@@ -129,7 +129,7 @@ function Action({ icon, label, color, onPress, active }: {
 }) {
   return (
     <Pressable onPress={onPress} style={styles.action} accessibilityRole="button" accessibilityLabel={label}>
-      <View style={[styles.actionIcon, active && { backgroundColor: colors.sharedSoft, borderColor: color }]}>
+      <View style={[styles.actionIcon, active && { backgroundColor: colors.selectedSoft, borderColor: colors.accent }]}>
         <Ionicons name={icon} size={20} color={color} />
       </View>
       <Txt variant="caption" color={colors.inkSoft} style={{ fontFamily: fonts.semibold }}>{label}</Txt>
@@ -164,10 +164,10 @@ function TransferPanel({ wallet, others, balance, onDone }: { wallet: Wallet; ot
           const on = w.id === target;
           return (
             <Pressable key={w.id} onPress={() => setTarget(w.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}
-              style={[styles.target, on && { borderColor: colors.accent, backgroundColor: colors.sharedSoft }]}>
-              <Text style={{ fontSize: 14 }}>{w.emoji}</Text>
-              <Txt variant="label" color={on ? colors.sharedDeep : colors.ink}>{w.name}</Txt>
-              <Text style={{ fontSize: 10 }}>{w.type === 'private' ? '🔒' : '💑'}</Text>
+              style={[styles.target, on && { borderColor: colors.accent, backgroundColor: colors.selectedSoft }]}>
+              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 14 }}>{w.emoji}</Text>
+              <Txt variant="label" color={on ? colors.selectedInk : colors.ink}>{w.name}</Txt>
+              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 10 }}>{w.type === 'private' ? '🔒' : '💑'}</Text>
             </Pressable>
           );
         })}

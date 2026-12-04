@@ -61,7 +61,7 @@ export default function GoalDetail() {
       </View>
 
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
-        <Text style={{ fontSize: 44 }}>{goal.emoji}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 44 }}>{goal.emoji}</Text>
         <Txt variant="title">{goal.name}</Txt>
         <Txt variant="display" color={done ? colors.success : colors.ink}>{formatRupiah(saved)}</Txt>
         <Txt variant="body" color={colors.inkSoft}>
@@ -81,7 +81,7 @@ export default function GoalDetail() {
         <Pills<'in' | 'out'>
           value={dir}
           onChange={setDir}
-          options={[{ value: 'in', label: 'Setor', tint: wc.fg }, { value: 'out', label: 'Ambil', tint: colors.danger }]}
+          options={[{ value: 'in', label: 'Setor' }, { value: 'out', label: 'Ambil' }]}
         />
         <View style={{ gap: space.xs }}>
           <MoneyField value={amount} onChange={(n) => { setAmount(n); setMissing(false); }} placeholder="Nominal" />
@@ -93,7 +93,7 @@ export default function GoalDetail() {
           catat juga lewat Pindah saldo di dompetnya.
         </Txt>
         <ErrorText>{add.error ? friendlyError(add.error) : null}</ErrorText>
-        <Button title={dir === 'in' ? 'Setor' : 'Ambil dari tabungan'} color={dir === 'in' ? wc.fg : colors.danger}
+        <Button title={dir === 'in' ? 'Setor' : 'Ambil dari tabungan'}
           loading={add.isPending} onPress={submit} />
       </View>
 
@@ -130,7 +130,7 @@ export default function GoalDetail() {
             onPress={() => update.mutate({ id: goal.id, archived: true }, { onSuccess: () => router.back() })} />
         ) : null}
         {goal.created_by === uid ? (
-          <Button title="Hapus target" variant="danger" loading={delGoal.isPending}
+          <Button title="Hapus target" variant="ghost" color={colors.danger} loading={delGoal.isPending}
             onPress={() => ask('Hapus target?', `${goal.name} dan semua catatan setorannya akan dihapus.`, 'Hapus',
               () => delGoal.mutate(goal.id, { onSuccess: () => router.back() }))} />
         ) : null}

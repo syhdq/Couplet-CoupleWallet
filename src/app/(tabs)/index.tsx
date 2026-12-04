@@ -7,6 +7,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { InviteCard } from '@/components/InviteCard';
 import { TxRow } from '@/components/TxRow';
 import { Avatar, Divider, Screen, SectionTitle, Txt } from '@/components/ui';
+import { PrivacyIntro } from '@/components/PrivacyIntro';
 import { setActiveWallet } from '@/features/activeWallet';
 import { cardLabel, WalletStack, type StackCard } from '@/components/WalletStack';
 import {
@@ -177,13 +178,15 @@ export default function Home() {
         ))}
       </View>
 
+      <PrivacyIntro />
+
       <Animated.View key={activeCard.key} entering={FadeIn.duration(220)} style={{ gap: space.lg }}>
         {dueBills.map((b) => (
           <View key={b.id} style={styles.bill}>
             <Pressable onPress={() => openBill(b.id)} style={styles.billMain} accessibilityRole="button"
               accessibilityLabel={`Tagihan ${b.name}, ${formatRupiah(b.amount)}, ${dueLabel(b.next_due)}`}
               accessibilityHint="Buka di Rencana untuk ubah nominal atau opsi lain">
-              <Text style={{ fontSize: 22 }}>🧾</Text>
+              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>🧾</Text>
               <View style={{ flex: 1 }}>
                 <Txt variant="heading" numberOfLines={1}>{b.name}, {formatRupiah(b.amount)}</Txt>
                 <Txt variant="caption" color={daysUntil(b.next_due) < 0 ? colors.danger : colors.sharedDeep}>{dueLabel(b.next_due)}</Txt>
@@ -223,7 +226,7 @@ export default function Home() {
         </SectionTitle>
         {activeTxs.length === 0 ? (
           <View style={styles.empty}>
-            <Text style={{ fontSize: 34 }}>{activeExtra ? activeExtra.emoji || '👛' : active === 'shared' ? '🌱' : '🔒'}</Text>
+            <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 34 }}>{activeExtra ? activeExtra.emoji || '👛' : active === 'shared' ? '🌱' : '🔒'}</Text>
             <Txt variant="heading">Belum ada catatan bulan ini</Txt>
             <Txt variant="caption" style={{ textAlign: 'center' }}>
               {activeExtra ? `Catatan yang dibayar pakai ${activeExtra.name} muncul di sini.`

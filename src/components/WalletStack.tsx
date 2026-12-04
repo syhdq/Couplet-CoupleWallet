@@ -34,12 +34,12 @@ export type StackCard =
  * Palet tumpukan "harbor": kartu depan paling terang, tiap lapis di belakangnya makin gelap.
  * Warna mengikuti posisi di tumpukan, bukan dompetnya; identitas dompet ada di nama & emojinya.
  */
-const DEPTH_FILL = ['#CCD0CF', '#9BA8AB', '#4A5C6A', '#253745', '#11212D'];
+const DEPTH_FILL = ['#B6BEC1', '#9BA8AB', '#4A5C6A', '#253745', '#11212D'];
 const DEPTH_STOPS = DEPTH_FILL.map((_, i) => i);
 /** Teks nama di strip yang mengintip: gelap di kartu terang, terang di kartu gelap. */
-const NAME_INK = ['#06141B', '#06141B', '#E3E7E6', '#CCD0CF', '#9BA8AB'];
+const NAME_INK = ['#06141B', '#06141B', '#E3E7E6', '#B6BEC1', '#9BA8AB'];
 const INK = '#06141B';
-const INK_SOFT = 'rgba(6,20,27,0.62)';
+const INK_SOFT = 'rgba(6,20,27,0.72)';
 
 const tick = () => {
   if (Platform.OS !== 'web') Haptics.selectionAsync();
@@ -223,7 +223,7 @@ function WalletCard({ card, depth, layers, step, dragX, toss, onPress }: {
         style={({ pressed }) => [{ flex: 1 }, pressed && front && { transform: [{ scale: 0.985 }] }]}>
         <Animated.View style={[styles.card, fill]}>
           {/* Cahaya lembut dari atas, seperti permukaan matte */}
-          <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0)']}
+          <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']}
             start={{ x: 0, y: 0 }} end={{ x: 0, y: 0.6 }} style={StyleSheet.absoluteFill} />
 
           <View style={styles.top}>
@@ -248,7 +248,7 @@ function WalletCard({ card, depth, layers, step, dragX, toss, onPress }: {
 
           <View>
             <Txt variant="caption" color={soft} style={{ fontFamily: fonts.semibold }}>{label}</Txt>
-            <Text style={[styles.amount, { color: ink }, over && { color: '#8A2A1C' }]}
+            <Text maxFontSizeMultiplier={1.2} style={[styles.amount, { color: ink }, over && { color: '#8A2A1C' }]}
               numberOfLines={1} adjustsFontSizeToFit>
               {big < 0 ? '−' : ''}{formatRupiah(Math.abs(big))}
             </Text>

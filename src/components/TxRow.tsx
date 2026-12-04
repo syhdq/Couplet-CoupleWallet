@@ -38,9 +38,9 @@ export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName 
       accessibilityHint={isMine && !transfer ? 'Ketuk untuk mengubah atau menghapus' : 'Ketuk untuk melihat detail'}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
       <View style={[styles.icon, { backgroundColor: cat.color + '24' }]}>
-        <Text style={{ fontSize: 22 }}>{cat.emoji}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>{cat.emoji}</Text>
         <View style={[styles.badge, { backgroundColor: wc.bg }]}>
-          <Text style={{ fontSize: 11 }}>{badge}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 11 }}>{badge}</Text>
         </View>
       </View>
       <View style={{ flex: 1, gap: 2 }}>

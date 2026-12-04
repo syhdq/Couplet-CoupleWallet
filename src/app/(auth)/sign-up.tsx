@@ -33,7 +33,7 @@ export default function SignUp() {
     return (
       <Screen>
         <View style={{ gap: space.md, marginTop: space.xxxl }}>
-          <Text style={{ fontSize: 48 }}>📬</Text>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 48 }}>📬</Text>
           <Txt variant="display">Cek email kamu</Txt>
           <Txt color={colors.inkSoft}>
             Link konfirmasi sudah dikirim ke {email}. Buka link itu, lalu kembali ke sini untuk masuk.

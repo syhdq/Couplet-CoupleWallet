@@ -31,7 +31,7 @@ export default function Welcome() {
         {POINTS.map((p) => (
           <View key={p.title} style={styles.point}>
             <View style={[styles.tile, { backgroundColor: p.bg }]}>
-              <Text style={{ fontSize: 22 }}>{p.emoji}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>{p.emoji}</Text>
             </View>
             <View style={{ flex: 1, gap: 1 }}>
               <Txt variant="heading">{p.title}</Txt>

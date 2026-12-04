@@ -14,6 +14,8 @@ const THICKNESS = 22;
 const GAP = 5;
 const LABEL_RADIUS = R + THICKNESS / 2 + 18;
 const ROW = 28;
+/** Label boleh mendekat ke cincin sejauh ini (tetap ada celah ±6px) supaya nama tidak terpotong di layar sempit. */
+const LABEL_SLACK = 12;
 
 /**
  * Diagram donat: irisan terpisah berujung bulat (irisan kecil jadi titik), label
@@ -75,14 +77,14 @@ export function DonutChart({ segments, selected, onSelect, children }: {
             const box = p.side === 'center'
               ? { left: Math.max(0, Math.min(width - 150, p.x - 75)), width: 150, alignItems: 'center' as const }
               : p.side === 'right'
-                ? { left: p.x, width: Math.max(0, width - p.x), alignItems: 'flex-start' as const }
-                : { left: 0, width: Math.max(0, p.x), alignItems: 'flex-end' as const };
+                ? { left: p.x - LABEL_SLACK, width: Math.max(0, width - p.x + LABEL_SLACK), alignItems: 'flex-start' as const }
+                : { left: 0, width: Math.max(0, p.x + LABEL_SLACK), alignItems: 'flex-end' as const };
             return (
               <View key={s.key} style={[styles.labelBox, box, { top: p.y - 12 }]} pointerEvents="box-none">
                 <Pressable onPress={() => toggle(s.key)} hitSlop={6} accessibilityRole="button" accessibilityLabel={s.label}
                   style={[styles.label, on && styles.labelOn, { opacity: dim(s.key) }]}>
                   <View style={[styles.swatch, { backgroundColor: s.color }]} />
-                  <Txt variant="caption" numberOfLines={1} color={on ? colors.ink : colors.inkSoft}
+                  <Txt variant="caption" numberOfLines={1} maxFontSizeMultiplier={1.1} color={on ? colors.ink : colors.inkSoft}
                     style={styles.labelText}>{s.label}</Txt>
                 </Pressable>
               </View>

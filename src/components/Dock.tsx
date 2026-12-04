@@ -52,7 +52,7 @@ export function Dock({ state, navigateToTab }: BottomTabBarProps) {
         onPress={() => { tap(); navigateToTab(route.key); }}
         style={styles.tab}>
         <Ionicons name={active ? item.iconActive : item.icon} size={22} color={(active ? colors.accent : colors.muted) as string} />
-        <Txt variant="caption" color={active ? colors.accent : colors.muted} style={styles.tabLabel}>{item.label}</Txt>
+        <Txt variant="caption" maxFontSizeMultiplier={1.15} color={active ? colors.accent : colors.muted} style={styles.tabLabel}>{item.label}</Txt>
         <View style={[styles.dot, { opacity: active ? 1 : 0 }]} />
       </Pressable>
     );
@@ -72,7 +72,7 @@ export function Dock({ state, navigateToTab }: BottomTabBarProps) {
           <LinearGradient pointerEvents="none" colors={[colors.primaryTop, colors.primary]}
             style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} />
           <Ionicons name="add" size={wide ? 22 : 28} color={colors.onPrimary} />
-          {wide ? <Txt style={styles.addLabel} color={colors.onPrimary}>Catat</Txt> : null}
+          {wide ? <Txt maxFontSizeMultiplier={1.15} style={styles.addLabel} color={colors.onPrimary}>Catat</Txt> : null}
         </Pressable>
         {tab('report')}
         {tab('plan')}

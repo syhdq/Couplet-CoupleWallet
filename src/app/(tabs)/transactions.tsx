@@ -122,8 +122,8 @@ export default function Transactions() {
         onChange={setFilter}
         options={[
           { value: 'all', label: 'Semua' },
-          { value: 'shared', label: '💑 Bersama', tint: colors.shared },
-          { value: 'private', label: '🔒 Pribadi', tint: colors.private },
+          { value: 'shared', label: '💑 Bersama' },
+          { value: 'private', label: '🔒 Pribadi' },
         ]}
       />
 
@@ -151,7 +151,7 @@ export default function Transactions() {
         <Txt color={colors.muted}>Memuat transaksi…</Txt>
       ) : groups.length === 0 ? (
         <View style={styles.empty}>
-          <Text style={{ fontSize: 34 }}>🗓️</Text>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 34 }}>🗓️</Text>
           <Txt variant="heading">Belum ada transaksi di {monthLabel(month)}</Txt>
           <Txt variant="caption">Catatan yang kalian buat akan muncul di sini.</Txt>
         </View>

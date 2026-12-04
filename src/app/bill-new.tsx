@@ -63,7 +63,7 @@ export default function NewBill() {
           {PRESETS.map((p) => (
             <Pressable key={p.name} onPress={() => { setName(p.name); setCategory(p.category); }}
               style={[styles.chip, name === p.name && styles.chipOn]}>
-              <Txt variant="caption" color={name === p.name ? colors.sharedDeep : colors.inkSoft}>{p.name}</Txt>
+              <Txt variant="caption" color={name === p.name ? colors.selectedInk : colors.inkSoft}>{p.name}</Txt>
             </Pressable>
           ))}
         </View>
@@ -95,7 +95,7 @@ export default function NewBill() {
             const cat = getCategory(c);
             return (
               <Pressable key={c} onPress={() => setCategory(c)} style={[styles.chip, category === c && styles.chipOn]}>
-                <Txt variant="caption" color={category === c ? colors.sharedDeep : colors.inkSoft}>{cat.emoji} {cat.name}</Txt>
+                <Txt variant="caption" color={category === c ? colors.selectedInk : colors.inkSoft}>{cat.emoji} {cat.name}</Txt>
               </Pressable>
             );
           })}
@@ -107,11 +107,11 @@ export default function NewBill() {
         <View style={styles.wrap}>
           {all.map((w) => (
             <Pressable key={w.id} onPress={() => setWalletId(w.id)} style={[styles.chip, chosen === w.id && styles.chipOn]}>
-              <Text style={{ fontSize: 13 }}>{w.emoji}</Text>
-              <Txt variant="caption" color={chosen === w.id ? colors.sharedDeep : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>
+              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 13 }}>{w.emoji}</Text>
+              <Txt variant="caption" color={chosen === w.id ? colors.selectedInk : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>
                 {w.is_main ? walletLabel(w.type) : w.name}
               </Txt>
-              {!w.is_main ? <Text style={{ fontSize: 10 }}>{w.type === 'private' ? '🔒' : '💑'}</Text> : null}
+              {!w.is_main ? <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 10 }}>{w.type === 'private' ? '🔒' : '💑'}</Text> : null}
             </Pressable>
           ))}
         </View>
@@ -127,8 +127,8 @@ export default function NewBill() {
               : 'Kamu diingatkan di Beranda menjelang jatuh tempo, lalu bayar dengan satu ketukan.'}
           </Txt>
         </View>
-        <Switch value={auto} onValueChange={setAuto} trackColor={{ true: colors.accent, false: colors.track }}
-          thumbColor={colors.ink} accessibilityLabel="Catat otomatis" />
+        <Switch value={auto} onValueChange={setAuto} trackColor={{ true: colors.primary, false: colors.trackOff }} ios_backgroundColor={colors.trackOff}
+          thumbColor={colors.onPrimary} accessibilityLabel="Catat otomatis" />
       </View>
 
       <ErrorText>{create.error ? friendlyError(create.error) : null}</ErrorText>
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 40,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
-  chipOn: { borderColor: colors.accent, backgroundColor: colors.sharedSoft },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.selectedSoft },
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   day: {
     width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface,

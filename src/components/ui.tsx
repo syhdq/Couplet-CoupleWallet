@@ -27,10 +27,21 @@ const variants = {
 
 export type TxtVariant = keyof typeof variants;
 
+/**
+ * Batas skala ukuran huruf sistem (Dynamic Type / Font size Android). Teks ikut membesar,
+ * tapi angka besar dan judul dibatasi lebih ketat supaya tata letak tidak pecah.
+ */
+const FONT_SCALE_CAP: Record<TxtVariant, number> = {
+  hero: 1.15, display: 1.15, title: 1.25, subtitle: 1.3, heading: 1.35, body: 1.4, label: 1.35, caption: 1.35, amount: 1.3,
+};
+/** Untuk kolom input dan teks bebas di luar Txt. */
+export const INPUT_FONT_CAP = 1.35;
+
 export function Txt({
   variant = 'body', color, style, ...rest
 }: TextProps & { variant?: TxtVariant; color?: string }) {
-  return <Text {...rest} style={[variants[variant], color ? { color } : null, style]} />;
+  return <Text maxFontSizeMultiplier={FONT_SCALE_CAP[variant]} {...rest}
+    style={[variants[variant], color ? { color } : null, style]} />;
 }
 
 /** Ruang bawah supaya konten tidak tertutup dock mengambang + navigation bar sistem. */
@@ -109,7 +120,7 @@ export function Button({ title, variant = 'primary', loading, icon, style, color
     danger: colors.dangerSoft,
   }[variant];
   const fg = {
-    primary: glossy ? colors.onPrimary : colors.onInk, secondary: colors.ink, ghost: colors.inkSoft, danger: colors.danger,
+    primary: glossy ? colors.onPrimary : colors.onInk, secondary: colors.ink, ghost: color ?? colors.inkSoft, danger: colors.danger,
   }[variant];
   return (
     <Pressable
@@ -156,7 +167,8 @@ export function Field({ label, hint, style, onFocus, onBlur, ...rest }: TextInpu
   return (
     <View style={{ gap: space.sm }}>
       {label ? <Txt variant="label">{label}</Txt> : null}
-      <TextInput placeholderTextColor={colors.muted} style={[styles.field, focus && styles.fieldFocus, style]}
+      <TextInput placeholderTextColor={colors.muted} maxFontSizeMultiplier={INPUT_FONT_CAP}
+        style={[styles.field, focus && styles.fieldFocus, style]}
         onFocus={(e) => { setFocus(true); onFocus?.(e); }}
         onBlur={(e) => { setFocus(false); onBlur?.(e); }} {...rest} />
       {hint ? <Txt variant="caption">{hint}</Txt> : null}
@@ -222,7 +234,7 @@ export function Avatar({ emoji, size = 36, bg = colors.surfaceAlt, ring }: {
       alignItems: 'center', justifyContent: 'center',
       borderWidth: ring ? 2.5 : 0, borderColor: ring,
     }}>
-      <Text style={{ fontSize: size * 0.5 }}>{emoji}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={{ fontSize: size * 0.5 }}>{emoji}</Text>
     </View>
   );
 }

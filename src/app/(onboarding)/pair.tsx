@@ -30,16 +30,16 @@ export default function PairStep() {
         {mode === 'choose' ? (
           <View style={{ gap: space.md }}>
             <View style={[styles.option, { backgroundColor: colors.sharedSoft }]}>
-              <Text style={{ fontSize: 34 }}>🏡</Text>
+              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 34 }}>🏡</Text>
               <Txt variant="subtitle" color={colors.sharedDeep}>Saya yang buat</Txt>
               <Txt variant="body" color={colors.inkSoft} style={{ fontSize: 14, lineHeight: 20 }}>
                 Kamu dapat kode 6 huruf untuk dikirim ke pasangan, dan sudah bisa mencatat sambil menunggu.
               </Txt>
-              <Button title="Buat dompet bersama" color={colors.shared} loading={create.isPending}
+              <Button title="Buat dompet bersama" loading={create.isPending}
                 onPress={() => create.mutate()} style={{ marginTop: space.sm }} />
             </View>
             <View style={[styles.option, { backgroundColor: colors.surface }]}>
-              <Text style={{ fontSize: 34 }}>🔑</Text>
+              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 34 }}>🔑</Text>
               <Txt variant="subtitle">Pasangan sudah kirim kode</Txt>
               <Txt variant="body" color={colors.inkSoft} style={{ fontSize: 14, lineHeight: 20 }}>
                 Masukkan kode undangan yang dikirim pasanganmu.
@@ -61,7 +61,7 @@ export default function PairStep() {
               style={{ fontFamily: fonts.displayHeavy, fontSize: 30, letterSpacing: 10, height: 72, color: colors.sharedDeep, textAlign: 'center' }}
               onSubmitEditing={() => code.length === 6 && join.mutate(code)}
             />
-            <Button title="Gabung dompet bersama" color={colors.shared} loading={join.isPending} disabled={code.length !== 6}
+            <Button title="Gabung dompet bersama" loading={join.isPending} disabled={code.length !== 6}
               onPress={() => join.mutate(code)} />
           </View>
         )}

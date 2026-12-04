@@ -100,7 +100,7 @@ function EditForm({ tx }: { tx: Transaction }) {
       {!editable ? (
         <>
           <View style={{ gap: space.sm }}>
-            <Text style={{ fontSize: 40 }}>{getCategory(tx.category_slug).emoji}</Text>
+            <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 40 }}>{getCategory(tx.category_slug).emoji}</Text>
             <Txt variant="subtitle">{tx.note || getCategory(tx.category_slug).name}</Txt>
             <Txt variant="display" color={tx.kind === 'income' ? colors.success : colors.ink}>
               {tx.kind === 'income' ? '+' : '−'}{formatRupiah(tx.amount)}
@@ -133,7 +133,7 @@ function EditForm({ tx }: { tx: Transaction }) {
             }}
             options={[
               { value: 'expense', label: 'Pengeluaran' },
-              { value: 'income', label: 'Pemasukan', tint: colors.success },
+              { value: 'income', label: 'Pemasukan' },
             ]}
           />
 
@@ -153,7 +153,7 @@ function EditForm({ tx }: { tx: Transaction }) {
                 return (
                   <Pressable key={c.slug} onPress={() => setCategory(c.slug)} accessibilityRole="radio"
                     accessibilityState={{ selected: on }} style={[styles.chip, on && styles.chipOn]}>
-                    <Txt variant="label" color={on ? colors.sharedDeep : colors.inkSoft}>{c.emoji} {c.name}</Txt>
+                    <Txt variant="label" color={on ? colors.selectedInk : colors.inkSoft}>{c.emoji} {c.name}</Txt>
                   </Pressable>
                 );
               })}
@@ -169,7 +169,7 @@ function EditForm({ tx }: { tx: Transaction }) {
                 return (
                   <Pressable key={w.id} onPress={() => setWalletId(w.id)} accessibilityRole="radio"
                     accessibilityState={{ selected: on }} style={[styles.chip, on && styles.chipOn]}>
-                    <Txt variant="label" color={on ? colors.sharedDeep : colors.inkSoft}>{emoji} {wName(w)}</Txt>
+                    <Txt variant="label" color={on ? colors.selectedInk : colors.inkSoft}>{emoji} {wName(w)}</Txt>
                   </Pressable>
                 );
               })}
@@ -203,7 +203,7 @@ function EditForm({ tx }: { tx: Transaction }) {
           <ErrorText>{update.error ? friendlyError(update.error) : del.error ? friendlyError(del.error) : null}</ErrorText>
           <View style={{ gap: space.sm }}>
             <Button title="Simpan perubahan" loading={update.isPending} onPress={save} />
-            <Button title="Hapus transaksi" variant="ghost" loading={del.isPending} onPress={remove}
+            <Button title="Hapus transaksi" variant="ghost" color={colors.danger} loading={del.isPending} onPress={remove}
               style={{ height: 48 }} />
           </View>
         </>
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
     minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.pill,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
-  chipOn: { borderColor: colors.accent, backgroundColor: colors.sharedSoft },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.selectedSoft },
   dateRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.surface,
     borderRadius: radius.md, padding: 4, borderWidth: 1, borderColor: colors.border,

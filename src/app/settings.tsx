@@ -67,8 +67,8 @@ export default function Settings() {
           value={profile.data?.default_wallet ?? 'shared'}
           onChange={(v) => updateProfile.mutate({ default_wallet: v })}
           options={[
-            { value: 'shared', label: '💑 Bersama', tint: colors.shared },
-            { value: 'private', label: '🔒 Pribadi', tint: colors.private },
+            { value: 'shared', label: '💑 Bersama' },
+            { value: 'private', label: '🔒 Pribadi' },
           ]}
         />
         <Txt variant="caption" style={{ fontSize: 13, lineHeight: 19 }}>

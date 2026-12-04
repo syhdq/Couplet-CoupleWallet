@@ -11,13 +11,15 @@ import { colors, fonts, radius, space } from '@/theme/tokens';
  * Satu ketukan = simpan ke dompet itu.
  */
 export function WalletChips({
-  wallets, balances, highlightId, savingId, disabled, onPick, label = 'Atau pakai',
+  wallets, balances, highlightId, savingId, disabled, dimmed, onPick, label = 'Atau pakai',
 }: {
   wallets: Wallet[];
   balances?: Map<string, number>;
   highlightId?: string | null;
   savingId?: string | null;
   disabled?: boolean;
+  /** Tampak redup tapi tetap bisa diketuk (mis. supaya bisa menjelaskan kenapa belum bisa simpan). */
+  dimmed?: boolean;
   onPick: (w: Wallet) => void;
   label?: string;
 }) {
@@ -41,19 +43,19 @@ export function WalletChips({
               style={({ pressed }) => [
                 styles.chip,
                 on && { backgroundColor: colors.accent, borderColor: colors.accent },
-                disabled && { opacity: 0.4 },
+                (disabled || dimmed) && { opacity: 0.4 },
                 pressed && { transform: [{ scale: 0.97 }] },
               ]}>
               {savingId === w.id ? (
                 <ActivityIndicator size="small" color={on ? colors.onInk : colors.accent} />
               ) : (
                 <>
-                  <Text style={{ fontSize: 15 }}>{w.emoji || p.emoji}</Text>
+                  <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 15 }}>{w.emoji || p.emoji}</Text>
                   <Txt variant="label" style={{ fontFamily: fonts.bold }} color={on ? colors.onInk : colors.ink}>{w.name}</Txt>
                   {bal !== undefined ? (
                     <Txt variant="caption" color={on ? colors.onInkMuted : colors.muted}>{formatCompact(bal)}</Txt>
                   ) : null}
-                  <Text style={{ fontSize: 10 }}>{w.type === 'private' ? '🔒' : '💑'}</Text>
+                  <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 10 }}>{w.type === 'private' ? '🔒' : '💑'}</Text>
                 </>
               )}
             </Pressable>

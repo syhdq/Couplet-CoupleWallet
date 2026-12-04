@@ -83,7 +83,7 @@ function AddLink({ label, onPress }: { label: string; onPress: () => void }) {
 function Empty({ emoji, title, text }: { emoji: string; title: string; text: string }) {
   return (
     <View style={styles.empty}>
-      <Text style={{ fontSize: 28 }}>{emoji}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 28 }}>{emoji}</Text>
       <Txt variant="heading">{title}</Txt>
       <Txt variant="caption" style={{ textAlign: 'center', lineHeight: 18 }}>{text}</Txt>
     </View>
@@ -124,7 +124,7 @@ function BillRow({ bill, walletName, space: walletSpace, focus }: {
       style={[styles.bill, late && { borderColor: 'rgba(239,122,106,0.45)' }]}>
       <View style={styles.billTop}>
         <View style={[styles.billIcon, { backgroundColor: cat.color + '24' }]}>
-          <Text style={{ fontSize: 20 }}>{cat.emoji}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 20 }}>{cat.emoji}</Text>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Txt variant="heading" numberOfLines={1}>{bill.name}</Txt>
@@ -145,7 +145,6 @@ function BillRow({ bill, walletName, space: walletSpace, focus }: {
           <MoneyField value={amount} onChange={setAmount} hint="Ubah kalau tagihan bulan ini berbeda." />
           <ErrorText>{pay.error ? friendlyError(pay.error) : null}</ErrorText>
           <Button title={`Bayar ${formatRupiah(amount)}`} loading={pay.isPending} disabled={amount <= 0}
-            color={walletColor(walletSpace).fg}
             onPress={() => pay.mutate({ id: bill.id, amount }, { onSuccess: () => setOpen(false) })} />
           <Txt variant="caption" style={{ textAlign: 'center' }}>
             Tercatat sebagai pengeluaran, jatuh tempo berikutnya {next.getDate()} {monthLabel(next)}.
@@ -186,7 +185,7 @@ function GoalCard({ goal, saved }: { goal: Goal; saved: number }) {
       accessibilityRole="button" accessibilityLabel={`${goal.name}, ${Math.round(pct * 100)} persen`}
       style={({ pressed }) => [styles.goal, pressed && { borderColor: wc.fg }]}>
       <View style={styles.billTop}>
-        <Text style={{ fontSize: 26 }}>{goal.emoji}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 26 }}>{goal.emoji}</Text>
         <View style={{ flex: 1 }}>
           <Txt variant="heading" numberOfLines={1}>{goal.name}</Txt>
           <Txt variant="caption">{goal.type === 'shared' ? '💑 Tabungan bersama' : '🔒 Tabungan pribadi'}</Txt>

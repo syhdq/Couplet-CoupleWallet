@@ -95,8 +95,8 @@ export default function Report() {
         onChange={setScope}
         options={[
           { value: 'all', label: 'Semua' },
-          { value: 'shared', label: '💑 Bersama', tint: colors.shared },
-          { value: 'private', label: '🔒 Pribadi', tint: colors.private },
+          { value: 'shared', label: '💑 Bersama' },
+          { value: 'private', label: '🔒 Pribadi' },
         ]}
       />
 
@@ -139,7 +139,7 @@ export default function Report() {
               segments={groups.map((g, i) => ({ key: g.slug, value: g.total, color: groupInfo(g.slug, i).color, label: shortName(g.slug, groupInfo(g.slug, i).name) }))}>
               {sel ? (
                 <>
-                  <Text style={{ fontSize: 22 }}>{groupInfo(sel.slug, groups.indexOf(sel)).emoji}</Text>
+                  <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>{groupInfo(sel.slug, groups.indexOf(sel)).emoji}</Text>
                   <Txt variant="caption" numberOfLines={1}>{groupInfo(sel.slug, groups.indexOf(sel)).name}</Txt>
                   <Txt variant="subtitle" numberOfLines={1} adjustsFontSizeToFit style={styles.donutTotal}>{formatCompact(sel.total)}</Txt>
                   <Txt variant="caption">{Math.round(sel.share * 100)}%</Txt>
@@ -230,7 +230,7 @@ export default function Report() {
               const cat = getCategory(t.category_slug);
               return (
                 <View key={`${t.occurred_at}-${i}`} style={styles.topRow}>
-                  <Text style={{ fontSize: 20 }}>{cat.emoji}</Text>
+                  <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 20 }}>{cat.emoji}</Text>
                   <View style={{ flex: 1 }}>
                     <Txt variant="heading" numberOfLines={1}>{t.note || cat.name}</Txt>
                     <Txt variant="caption" numberOfLines={1}>{new Date(t.occurred_at).getDate()} {monthName(month)}, {walletName(t.wallet_id)}</Txt>
@@ -258,7 +258,7 @@ function Stat({ label, value, color = colors.ink }: { label: string; value: stri
 function Person({ emoji, name, amount, total }: { emoji: string; name: string; amount: number; total: number }) {
   return (
     <View style={styles.person}>
-      <Text style={{ fontSize: 22 }}>{emoji}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>{emoji}</Text>
       <Txt variant="label" numberOfLines={1}>{name}</Txt>
       <Txt variant="subtitle">{formatCompact(amount)}</Txt>
       <Txt variant="caption">{total ? Math.round((amount / total) * 100) : 0}%</Txt>
@@ -340,7 +340,7 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
       {error ? <Txt variant="caption" color={colors.danger}>{error}</Txt> : null}
 
       <View style={styles.askRow}>
-        <TextInput value={q} onChangeText={setQ} placeholder="Tanya, mis. berapa habis buat makan?"
+        <TextInput maxFontSizeMultiplier={1.35} value={q} onChangeText={setQ} placeholder="Tanya, mis. berapa habis buat makan?"
           placeholderTextColor={colors.muted} style={styles.askInput} returnKeyType="send"
           onSubmitEditing={() => ask(q)} editable={ready} />
         <Pressable onPress={() => ask(q)} disabled={!q.trim() || !ready} style={[styles.askSend, !q.trim() && { opacity: 0.35 }]}

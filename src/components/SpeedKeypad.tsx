@@ -51,6 +51,8 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
   const [saving, setSaving] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Ketuk simpan saat nominal masih kosong: jelaskan, jangan diam saja
+  const [nudge, setNudge] = useState(false);
 
   const cats = CATEGORIES.filter((c) => (kind === 'income') === (c.slug === 'pemasukan') || c.slug === 'lainnya');
   const half = Math.ceil(cats.length / 2);
@@ -66,6 +68,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
   const press = (key: string) => {
     haptic('tap');
     setSaved(null);
+    setNudge(false);
     setExpr((e) => pressKey(e, key));
   };
 
@@ -76,7 +79,12 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
   };
 
   const save = (w: Wallet | null | undefined) => {
-    if (!w || !valid) return;
+    if (!valid) {
+      setNudge(true);
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
+    if (!w) return;
     setSaving(w.id);
     setError(null);
     const occurred = new Date();
@@ -108,7 +116,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.top} keyboardShouldPersistTaps="handled">
         {saved ? (
           <View style={[styles.saved, { backgroundColor: walletColor(saved.wallet).bg }]}>
-            <Text style={{ fontSize: 16 }}>✅</Text>
+            <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 16 }}>✅</Text>
             <View style={{ flex: 1 }}>
               <Txt variant="label" color={walletColor(saved.wallet).deep}>Tersimpan di {saved.name}</Txt>
               <Txt variant="caption" numberOfLines={1}>{saved.label}</Txt>
@@ -132,23 +140,29 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
             </Pressable>
             <Pressable onPress={() => setYesterday((v) => !v)} accessibilityRole="button"
               accessibilityLabel={`Tanggal ${yesterday ? 'kemarin' : 'hari ini'}, ketuk untuk ganti`}
-              style={[styles.chip, yesterday && { backgroundColor: colors.sharedSoft }]}>
-              <Ionicons name="calendar-outline" size={14} color={(yesterday ? colors.sharedDeep : colors.muted) as string} />
-              <Txt variant="caption" color={yesterday ? colors.sharedDeep : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>
+              style={[styles.chip, yesterday && { backgroundColor: colors.selectedSoft, borderColor: colors.accent }]}>
+              <Ionicons name="calendar-outline" size={14} color={(yesterday ? colors.accent : colors.muted) as string} />
+              <Txt variant="caption" color={yesterday ? colors.selectedInk : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>
                 {yesterday ? 'Kemarin' : 'Hari ini'}
               </Txt>
             </Pressable>
           </View>
-          <Txt variant="caption" style={styles.expr} numberOfLines={1}>
-            {hasOperator(expr) ? formatExpr(expr) : ' '}
-          </Txt>
-          <Text style={[styles.amount, !expr && { color: colors.muted }]} numberOfLines={1} adjustsFontSizeToFit
+          {nudge && !valid ? (
+            <Txt variant="caption" color={colors.danger} style={styles.expr} numberOfLines={1} accessibilityLiveRegion="polite">
+              Ketik nominalnya dulu, lalu pilih dompet.
+            </Txt>
+          ) : (
+            <Txt variant="caption" style={styles.expr} numberOfLines={1}>
+              {hasOperator(expr) ? formatExpr(expr) : ' '}
+            </Txt>
+          )}
+          <Text maxFontSizeMultiplier={1.2} style={[styles.amount, !expr && { color: colors.muted }]} numberOfLines={1} adjustsFontSizeToFit
             accessibilityLabel={`Nominal ${formatRupiah(amount ?? 0)}`}>
             {formatRupiah(amount ?? 0)}
           </Text>
         </View>
 
-        <TextInput
+        <TextInput maxFontSizeMultiplier={1.35}
           value={note}
           onChangeText={setNote}
           placeholder="Catatan (opsional)"
@@ -168,9 +182,9 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
                 return (
                   <Pressable key={c.slug} onPress={() => setPicked(c.slug)} accessibilityRole="radio"
                     accessibilityState={{ selected: on }} accessibilityLabel={c.name}
-                    style={[styles.cat, on && { borderColor: colors.accent, backgroundColor: colors.sharedSoft }]}>
-                    <Text style={{ fontSize: 16 }}>{c.emoji}</Text>
-                    <Txt variant="caption" color={on ? colors.sharedDeep : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>{c.name}</Txt>
+                    style={[styles.cat, on && { borderColor: colors.accent, backgroundColor: colors.selectedSoft }]}>
+                    <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 16 }}>{c.emoji}</Text>
+                    <Txt variant="caption" color={on ? colors.selectedInk : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>{c.name}</Txt>
                   </Pressable>
                 );
               })}
@@ -198,7 +212,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
                   {k === '⌫' ? (
                     <Ionicons name="backspace-outline" size={24} color={colors.ink as string} />
                   ) : (
-                    <Text style={[styles.keyText, op && { color: colors.accent, fontSize: 26 }]}>{k}</Text>
+                    <Text maxFontSizeMultiplier={1.2} style={[styles.keyText, op && { color: colors.accent, fontSize: 26 }]}>{k}</Text>
                   )}
                 </Pressable>
               );
@@ -208,7 +222,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
 
         {extras.length ? (
           <WalletChips wallets={extras} balances={balances.data} highlightId={highlightId} savingId={saving}
-            disabled={!valid || !!saving} onPick={save} label="Simpan ke dompet lain" />
+            disabled={!!saving} dimmed={!valid} onPick={save} label="Simpan ke dompet lain" />
         ) : null}
         <View style={[styles.row, { marginTop: space.xs }]}>
           {(['shared', 'private'] as const).map((w) => {
@@ -218,7 +232,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
             return (
               <Pressable
                 key={w}
-                disabled={!valid || !!saving}
+                disabled={!!saving}
                 onPress={() => save(target)}
                 style={({ pressed }) => [
                   styles.save, { backgroundColor: primary ? c.fg : c.bg },

@@ -324,7 +324,7 @@ export default function QuickAdd() {
                     <Pressable key={t.id} onPress={() => repeat(t)} accessibilityRole="button"
                       accessibilityLabel={`Catat lagi ${t.note || c.name}, ${formatRupiah(t.amount)}`}
                       style={({ pressed }) => [styles.repeatChip, pressed && { borderColor: colors.accent }]}>
-                      <Text style={{ fontSize: 16 }}>{c.emoji}</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 16 }}>{c.emoji}</Text>
                       <Txt variant="label" color={colors.ink} numberOfLines={1} style={{ flexShrink: 1 }}>{t.note || c.name}</Txt>
                       <Txt variant="label" color={colors.inkSoft}>{formatRupiah(t.amount)}</Txt>
                     </Pressable>
@@ -360,7 +360,7 @@ export default function QuickAdd() {
                       {d.qa.answer.points.map((p) => `\n• ${p}`).join('')}
                     </>
                   ) : d.qa.error ? (
-                    <Text style={{ color: colors.danger }}>{d.qa.error}</Text>
+                    <Text maxFontSizeMultiplier={1.2} style={{ color: colors.danger }}>{d.qa.error}</Text>
                   ) : 'Sebentar, aku hitung dulu…'}
                 </BotBubble>
               ) : (
@@ -398,7 +398,7 @@ export default function QuickAdd() {
           <Pressable onPress={askScan} style={styles.camera} accessibilityRole="button" accessibilityLabel="Scan struk">
             <Ionicons name="camera-outline" size={22} color={colors.accent as string} />
           </Pressable>
-          <TextInput
+          <TextInput maxFontSizeMultiplier={1.35}
             value={text}
             onChangeText={setText}
             placeholder={incomeMode ? 'Catat pemasukan' : 'Catat pengeluaran'}
@@ -455,7 +455,7 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
     const c = walletColor(draft.saved.wallet);
     return (
       <View style={[styles.savedCard, { backgroundColor: c.bg }]}>
-        <Text style={{ fontSize: 18 }}>✅</Text>
+        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 18 }}>✅</Text>
         <View style={{ flex: 1 }}>
           <Txt variant="heading" color={c.deep}>Tersimpan di {draft.saved.name}</Txt>
           <Txt variant="caption">{cat.emoji} {parsed.note || cat.name}, {formatRupiah(parsed.amount ?? 0)}</Txt>
@@ -470,10 +470,10 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <Pressable onPress={() => setPickCategory((v) => !v)} style={[styles.catIcon, { backgroundColor: cat.color + '22' }]}
           accessibilityLabel="Ganti kategori">
-          <Text style={{ fontSize: 26 }}>{cat.emoji}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 26 }}>{cat.emoji}</Text>
         </Pressable>
         <View style={{ flex: 1, gap: 2 }}>
-          <TextInput
+          <TextInput maxFontSizeMultiplier={1.35}
             value={parsed.note}
             onChangeText={(note) => onChange({ note })}
             placeholder={cat.name}
@@ -506,7 +506,7 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
           {CATEGORIES.map((c) => (
             <Pressable key={c.slug}
               onPress={() => { onChange({ categorySlug: c.slug, kind: c.slug === 'pemasukan' ? 'income' : 'expense' }); setPickCategory(false); }}
-              style={[styles.catChip, c.slug === parsed.categorySlug && { borderColor: colors.accent, backgroundColor: colors.sharedSoft }]}>
+              style={[styles.catChip, c.slug === parsed.categorySlug && { borderColor: colors.accent, backgroundColor: colors.selectedSoft }]}>
               <Txt variant="caption" color={colors.ink}>{c.emoji} {c.name}</Txt>
             </Pressable>
           ))}
@@ -516,7 +516,7 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
       {editAmount || parsed.amount === null ? (
         <View style={styles.amountEdit}>
           <Txt variant="title" color={colors.muted}>Rp</Txt>
-          <TextInput
+          <TextInput maxFontSizeMultiplier={1.35}
             autoFocus={editAmount}
             keyboardType="number-pad"
             value={parsed.amount ? String(parsed.amount) : ''}

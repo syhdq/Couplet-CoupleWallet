@@ -1,10 +1,10 @@
 // Couplet — "Slate & Krem"
 // Latar slate-navy bertekstur halus, permukaan baja yang timbul (bayangan dalam + luar),
-// biru baja untuk aksi, krem hangat untuk dompet bersama dan sorotan pilihan.
+// biru baja untuk aksi dan pilihan, krem hangat khusus Dompet Bersama.
 export const palette = {
   slate: '#1C252F',     // latar
   salju: '#E9EEF3',     // teks utama
-  krem: '#E3CB92',      // Dompet Bersama + sorotan
+  krem: '#E3CB92',      // Dompet Bersama
   baja: '#A9C1DB',      // Dompet Pribadi
   kabut: '#8E9BA8',     // teks sekunder
   biru: '#8DB9EC',      // aksen interaktif
@@ -21,12 +21,17 @@ export const colors = {
   muted: palette.kabut,
   border: '#3B4856',
   track: '#2B3642',
+  /** Track Switch saat mati: cukup terang supaya terlihat di atas kartu. */
+  trackOff: '#5F6E80',
   accent: palette.biru,
   /** Tombol utama: gradasi biru baja dengan teks putih. */
   primary: '#4E77AC',
   primaryTop: '#678FC6',
   primaryEdge: 'rgba(160,200,245,0.55)',
   onPrimary: '#F4F8FC',
+  /** Status terpilih (chip, opsi): satu bahasa untuk semua, terlepas dari ruang dompet. */
+  selectedSoft: '#2C4160',
+  selectedInk: '#E1EDFB',
   shared: palette.krem,
   sharedDeep: '#EEDDB2',
   sharedSoft: '#3A3628',

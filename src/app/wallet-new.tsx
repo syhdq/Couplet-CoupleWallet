@@ -50,10 +50,10 @@ export default function NewWallet() {
           return (
             <Pressable key={p.id} onPress={() => pick(p.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}
               accessibilityLabel={p.name}
-              style={[styles.tile, on && { borderColor: colors.accent, backgroundColor: colors.sharedSoft }]}>
+              style={[styles.tile, on && { borderColor: colors.accent, backgroundColor: colors.selectedSoft }]}>
               <View style={[styles.dot, { backgroundColor: p.color }]} />
-              <Text style={{ fontSize: 22 }}>{p.emoji}</Text>
-              <Txt variant="caption" numberOfLines={1} color={on ? colors.sharedDeep : colors.inkSoft}
+              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>{p.emoji}</Text>
+              <Txt variant="caption" numberOfLines={1} color={on ? colors.selectedInk : colors.inkSoft}
                 style={{ fontFamily: fonts.semibold }}>{p.name}</Txt>
             </Pressable>
           );
@@ -72,8 +72,8 @@ export default function NewWallet() {
           value={type}
           onChange={setType}
           options={[
-            { value: 'private', label: '🔒 Hanya aku', tint: colors.private },
-            { value: 'shared', label: '💑 Kami berdua', tint: colors.shared },
+            { value: 'private', label: '🔒 Hanya aku' },
+            { value: 'shared', label: '💑 Kami berdua' },
           ]}
         />
         <Txt variant="caption" style={{ fontSize: 13, lineHeight: 19 }}>

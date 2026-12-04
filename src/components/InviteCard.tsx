@@ -21,7 +21,7 @@ export function InviteCard({ couple }: { couple: CoupleInfo }) {
       {expired ? (
         <>
           <Txt variant="body" color={colors.inkSoft}>Kode undangan sudah kedaluwarsa. Buat kode baru untuk dikirim.</Txt>
-          <Button title="Buat kode baru" color={colors.shared} loading={regen.isPending} onPress={() => regen.mutate()} />
+          <Button title="Buat kode baru" loading={regen.isPending} onPress={() => regen.mutate()} />
         </>
       ) : (
         <>
@@ -35,7 +35,7 @@ export function InviteCard({ couple }: { couple: CoupleInfo }) {
               </View>
             ))}
           </View>
-          <Button title="Kirim kode" color={colors.shared} onPress={share} />
+          <Button title="Kirim kode" onPress={share} />
         </>
       )}
     </View>

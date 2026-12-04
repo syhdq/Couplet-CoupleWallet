@@ -1,7 +1,5 @@
-import {
-  PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, useFonts,
-} from '@expo-google-fonts/plus-jakarta-sans';
+import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold } from '@expo-google-fonts/figtree';
+import { Gabarito_600SemiBold, Gabarito_700Bold, Gabarito_800ExtraBold, useFonts } from '@expo-google-fonts/gabarito';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -21,8 +19,8 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold,
+    Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold,
+    Gabarito_600SemiBold, Gabarito_700Bold, Gabarito_800ExtraBold,
   });
 
   return (
@@ -55,7 +53,7 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
   if (loadError) {
     return (
       <Centered>
-        <Txt variant="title">Gagal memuat data 😕</Txt>
+        <Txt variant="title" style={{ textAlign: 'center' }}>Data belum bisa dimuat</Txt>
         <Txt variant="body" color={colors.inkSoft} style={{ textAlign: 'center' }}>{friendlyError(loadError)}</Txt>
         <Txt variant="caption" selectable style={{ textAlign: 'center' }}>Detail: {rawError(loadError)}</Txt>
         <Button title="Coba lagi" onPress={() => { profile.refetch(); couple.refetch(); }} />
@@ -98,7 +96,7 @@ function ConfigMissing({ fontsLoaded }: { fontsLoaded: boolean }) {
   if (!fontsLoaded) return null;
   return (
     <Centered>
-      <Txt variant="title">⚙️ Supabase belum diatur</Txt>
+      <Txt variant="title" style={{ textAlign: 'center' }}>Supabase belum diatur</Txt>
       <Txt variant="body" color={colors.muted} style={{ textAlign: 'center' }}>
         Salin .env.example menjadi .env, isi EXPO_PUBLIC_SUPABASE_URL dan EXPO_PUBLIC_SUPABASE_KEY, lalu jalankan ulang
         {' '}npx expo start -c

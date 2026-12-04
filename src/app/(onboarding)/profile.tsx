@@ -25,13 +25,15 @@ export default function ProfileStep() {
 
   return (
     <Screen>
-      <Txt variant="caption">Langkah 1 dari 2</Txt>
-      <Txt variant="title">Kenalan dulu 🙌</Txt>
-      <Txt color={colors.muted}>Nama dan avatar ini yang dilihat pasanganmu di setiap transaksi bersama.</Txt>
+      <View style={{ gap: space.xs }}>
+        <Txt variant="caption">Langkah 1 dari 2</Txt>
+        <Txt variant="display">Kenalan dulu</Txt>
+        <Txt color={colors.inkSoft}>Nama dan avatar ini muncul di setiap catatan bersama yang kamu buat.</Txt>
+      </View>
 
       <View style={{ alignItems: 'center', gap: space.sm, marginVertical: space.md }}>
-        <Avatar emoji={emoji} size={88} bg={colors.sharedSoft} />
-        <Txt variant="heading">{name.trim() || 'Nama kamu'}</Txt>
+        <Avatar emoji={emoji} size={96} bg={colors.kunyitSoft} ring={colors.surface} />
+        <Txt variant="subtitle">{name.trim() || 'Nama kamu'}</Txt>
       </View>
 
       <Field label="Nama panggilan" value={name} onChangeText={setName} placeholder="mis. Ayah, Bunda" />

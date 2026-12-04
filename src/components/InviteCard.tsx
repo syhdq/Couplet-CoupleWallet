@@ -1,9 +1,9 @@
-import { Share, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Txt } from '@/components/ui';
+import { Button, Txt } from '@/components/ui';
 import { useRegenerateInvite } from '@/features/data';
 import type { CoupleInfo } from '@/features/types';
-import { colors, fonts, space } from '@/theme/tokens';
+import { colors, fonts, radius, space } from '@/theme/tokens';
 
 /** Ditampilkan selama pasangan belum bergabung. */
 export function InviteCard({ couple }: { couple: CoupleInfo }) {
@@ -12,30 +12,45 @@ export function InviteCard({ couple }: { couple: CoupleInfo }) {
 
   const share = () =>
     Share.share({
-      message: `Yuk gabung di Couplet 💑 — dompet pengeluaran kita berdua.\nKode undangan: ${couple.inviteCode}`,
+      message: `Yuk pakai Couplet bareng, dompet pengeluaran kita berdua.\nDaftar, pilih "Masukkan kode", lalu ketik: ${couple.inviteCode}`,
     });
 
   return (
-    <Card style={{ gap: space.md, backgroundColor: colors.sharedSoft }}>
-      <Txt variant="heading">⏳ Menunggu pasangan bergabung</Txt>
+    <View style={styles.ticket}>
+      <Txt variant="subtitle">Ajak pasanganmu</Txt>
       {expired ? (
         <>
-          <Txt variant="caption" style={{ fontSize: 13 }}>Kode lama sudah kedaluwarsa.</Txt>
+          <Txt variant="body" color={colors.inkSoft}>Kode undangan sudah kedaluwarsa. Buat kode baru untuk dikirim.</Txt>
           <Button title="Buat kode baru" color={colors.shared} loading={regen.isPending} onPress={() => regen.mutate()} />
         </>
       ) : (
         <>
-          <Txt variant="caption" style={{ fontSize: 13 }}>
-            Minta pasanganmu daftar di Couplet, lalu pilih “Masukkan kode”.
+          <Txt variant="body" color={colors.inkSoft}>
+            Setelah daftar, pasanganmu memilih “Masukkan kode” dan mengetik kode ini.
           </Txt>
-          <View style={{ backgroundColor: colors.surface, borderRadius: 16, paddingVertical: space.md, alignItems: 'center' }}>
-            <Txt selectable style={{ fontFamily: fonts.extrabold, fontSize: 32, letterSpacing: 8, color: colors.shared }}>
-              {couple.inviteCode}
-            </Txt>
+          <View style={styles.code} accessibilityLabel={`Kode undangan ${couple.inviteCode?.split('').join(' ')}`}>
+            {(couple.inviteCode ?? '').split('').map((ch, i) => (
+              <View key={i} style={styles.cell}>
+                <Txt selectable style={styles.char}>{ch}</Txt>
+              </View>
+            ))}
           </View>
-          <Button title="Bagikan kode" icon="📤" color={colors.shared} onPress={share} />
+          <Button title="Kirim kode" color={colors.shared} onPress={share} />
         </>
       )}
-    </Card>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  ticket: {
+    gap: space.md, padding: space.xl, borderRadius: radius.lg, backgroundColor: colors.surface,
+    borderWidth: 2, borderStyle: 'dashed', borderColor: colors.shared,
+  },
+  code: { flexDirection: 'row', gap: 6, justifyContent: 'center' },
+  cell: {
+    flex: 1, maxWidth: 50, aspectRatio: 0.82, borderRadius: radius.md, backgroundColor: colors.sharedSoft,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  char: { fontFamily: fonts.displayHeavy, fontSize: 28, color: colors.sharedDeep },
+});

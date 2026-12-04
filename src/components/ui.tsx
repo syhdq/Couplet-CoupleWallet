@@ -1,20 +1,25 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 
-import { colors, fonts, radius, shadow, space } from '@/theme/tokens';
+import { colors, DOCK_GAP, DOCK_HEIGHT, fonts, radius, shadow, space } from '@/theme/tokens';
 
 // ───────────────────────── Text ─────────────────────────
+// Skala ~1.25: 12 · 13 · 15 · 17 · 22 · 28 · 44 · 56
 const variants = {
-  display: { fontFamily: fonts.extrabold, fontSize: 34, letterSpacing: -1, color: colors.ink },
-  title: { fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.5, color: colors.ink },
-  heading: { fontFamily: fonts.bold, fontSize: 17, color: colors.ink },
-  body: { fontFamily: fonts.medium, fontSize: 15, color: colors.ink },
-  label: { fontFamily: fonts.semibold, fontSize: 13, color: colors.inkSoft },
-  caption: { fontFamily: fonts.medium, fontSize: 12, color: colors.muted },
+  hero: { fontFamily: fonts.displayHeavy, fontSize: 56, lineHeight: 60, letterSpacing: -2, color: colors.ink },
+  display: { fontFamily: fonts.displayHeavy, fontSize: 40, lineHeight: 44, letterSpacing: -1.2, color: colors.ink },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.6, color: colors.ink },
+  subtitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 24, letterSpacing: -0.3, color: colors.ink },
+  heading: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 21, color: colors.ink },
+  body: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.ink },
+  label: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, color: colors.inkSoft },
+  caption: { fontFamily: fonts.medium, fontSize: 12.5, lineHeight: 17, color: colors.muted },
+  amount: { fontFamily: fonts.display, fontSize: 16, lineHeight: 20, color: colors.ink, fontVariant: ['tabular-nums'] },
 } satisfies Record<string, TextStyle>;
 
 export type TxtVariant = keyof typeof variants;
@@ -25,29 +30,54 @@ export function Txt({
   return <Text {...rest} style={[variants[variant], color ? { color } : null, style]} />;
 }
 
+/** Ruang bawah supaya konten tidak tertutup dock mengambang + navigation bar sistem. */
+export function useDockSpace() {
+  const insets = useSafeAreaInsets();
+  return DOCK_HEIGHT + DOCK_GAP + Math.max(insets.bottom, DOCK_GAP) + space.xl;
+}
+
 // ───────────────────────── Screen ───────────────────────
 export function Screen({
-  children, scroll = true, edges = ['top'], contentStyle,
-}: { children: ReactNode; scroll?: boolean; edges?: Edge[]; contentStyle?: StyleProp<ViewStyle> }) {
+  children, scroll = true, edges = ['top'], contentStyle, withDock = false,
+}: {
+  children: ReactNode; scroll?: boolean; edges?: Edge[]; contentStyle?: StyleProp<ViewStyle>; withDock?: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  const dockSpace = useDockSpace();
+  const bottom = withDock ? dockSpace : insets.bottom + space.xxl;
   return (
     <SafeAreaView edges={edges} style={styles.screen}>
       {scroll ? (
         <ScrollView
-          contentContainerStyle={[styles.screenContent, contentStyle]}
+          contentContainerStyle={[styles.screenContent, { paddingBottom: bottom }, contentStyle]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.screenContent, { flex: 1 }, contentStyle]}>{children}</View>
+        <View style={[styles.screenContent, { flex: 1, paddingBottom: bottom }, contentStyle]}>{children}</View>
       )}
     </SafeAreaView>
   );
 }
 
-// ───────────────────────── Card ─────────────────────────
+// ───────────────────────── Surfaces ─────────────────────
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.card, style]}>{children}</View>;
+}
+
+/** Judul bagian: teks biasa ukuran kecil-tegas, tanpa huruf kapital semua. */
+export function SectionTitle({ children, right }: { children: string; right?: ReactNode }) {
+  return (
+    <View style={styles.sectionTitle}>
+      <Txt variant="subtitle">{children}</Txt>
+      {right}
+    </View>
+  );
+}
+
+export function Divider({ inset = 0 }: { inset?: number }) {
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: inset }} />;
 }
 
 // ───────────────────────── Button ───────────────────────
@@ -63,18 +93,21 @@ type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
 export function Button({ title, variant = 'primary', loading, icon, style, color, disabled, ...rest }: ButtonProps) {
   const bg = {
     primary: color ?? colors.ink,
-    secondary: colors.surfaceAlt,
+    secondary: colors.surface,
     ghost: 'transparent',
     danger: colors.dangerSoft,
   }[variant];
-  const fg = { primary: '#fff', secondary: colors.ink, ghost: colors.inkSoft, danger: colors.danger }[variant];
+  const fg = { primary: colors.onInk, secondary: colors.ink, ghost: colors.inkSoft, danger: colors.danger }[variant];
   return (
     <Pressable
       accessibilityRole="button"
       disabled={disabled || loading}
       style={({ pressed }) => [
-        styles.button, { backgroundColor: bg, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 },
-        pressed && { transform: [{ scale: 0.98 }] }, style,
+        styles.button,
+        { backgroundColor: bg, opacity: disabled ? 0.4 : 1 },
+        variant === 'secondary' && styles.buttonOutline,
+        pressed && { transform: [{ scale: 0.97 }], opacity: 0.9 },
+        style,
       ]}
       {...rest}>
       {loading ? (
@@ -88,37 +121,43 @@ export function Button({ title, variant = 'primary', loading, icon, style, color
   );
 }
 
-// ───────────────────────── Field ────────────────────────
-export function Field({ label, hint, style, ...rest }: TextInputProps & { label?: string; hint?: string }) {
-    return (
-      <View style={{ gap: space.xs + 2 }}>
-        {label ? <Txt variant="label">{label}</Txt> : null}
-        <TextInput
-          placeholderTextColor={colors.muted}
-          style={[styles.field, style]}
-          {...rest}
-        />
-        {hint ? <Txt variant="caption">{hint}</Txt> : null}
-      </View>
-    );
+/** Tombol kembali bulat, dipakai di layar non-tab. */
+export function BackButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={12} style={styles.back} accessibilityRole="button" accessibilityLabel="Kembali">
+      <Ionicons name="chevron-back" size={22} color={colors.ink as string} />
+    </Pressable>
+  );
 }
 
-// ───────────────────────── Segmented ────────────────────
-export function Segmented<T extends string>({
-  value, options, onChange,
-}: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+// ───────────────────────── Field ────────────────────────
+export function Field({ label, hint, style, ...rest }: TextInputProps & { label?: string; hint?: string }) {
   return (
-    <View style={styles.segmented}>
+    <View style={{ gap: space.sm }}>
+      {label ? <Txt variant="label">{label}</Txt> : null}
+      <TextInput placeholderTextColor={colors.muted} style={[styles.field, style]} {...rest} />
+      {hint ? <Txt variant="caption">{hint}</Txt> : null}
+    </View>
+  );
+}
+
+// ───────────────────────── Pills (filter) ───────────────
+export function Pills<T extends string>({
+  value, options, onChange,
+}: { value: T; options: { value: T; label: string; tint?: string }[]; onChange: (v: T) => void }) {
+  return (
+    <View style={styles.pills}>
       {options.map((o) => {
         const active = o.value === value;
+        const tint = o.tint ?? colors.ink;
         return (
           <Pressable
             key={o.value}
             onPress={() => onChange(o.value)}
-            style={[styles.segment, active && styles.segmentActive]}
+            style={[styles.pill, active ? { backgroundColor: tint, borderColor: tint } : null]}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}>
-            <Txt variant="label" color={active ? colors.ink : colors.muted}>{o.label}</Txt>
+            <Txt variant="label" color={active ? colors.onInk : colors.inkSoft}>{o.label}</Txt>
           </Pressable>
         );
       })}
@@ -126,12 +165,18 @@ export function Segmented<T extends string>({
   );
 }
 
+/** Kompatibilitas lama: Segmented = Pills. */
+export const Segmented = Pills;
+
 // ───────────────────────── Avatar ───────────────────────
-export function Avatar({ emoji, size = 36, bg = colors.surfaceAlt }: { emoji: string; size?: number; bg?: string }) {
+export function Avatar({ emoji, size = 36, bg = colors.surfaceAlt, ring }: {
+  emoji: string; size?: number; bg?: string; ring?: string;
+}) {
   return (
     <View style={{
       width: size, height: size, borderRadius: size / 2, backgroundColor: bg,
       alignItems: 'center', justifyContent: 'center',
+      borderWidth: ring ? 2.5 : 0, borderColor: ring,
     }}>
       <Text style={{ fontSize: size * 0.5 }}>{emoji}</Text>
     </View>
@@ -149,22 +194,26 @@ export function ErrorText({ children }: { children?: string | null }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  screenContent: { padding: space.xl, gap: space.lg, paddingBottom: 140 },
-  card: {
-    backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, ...shadow.card,
-  },
+  screenContent: { paddingHorizontal: space.xl, paddingTop: space.lg, gap: space.lg },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, ...shadow.card },
+  sectionTitle: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: space.sm },
   button: {
-    height: 54, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: space.xl, flexDirection: 'row',
+    height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: space.xxl, flexDirection: 'row',
   },
+  buttonOutline: { borderWidth: 1.5, borderColor: colors.border },
   field: {
-    height: 52, borderRadius: radius.md, backgroundColor: colors.surface, paddingHorizontal: space.lg,
-    fontFamily: fonts.medium, fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.border,
+    height: 54, borderRadius: radius.md, backgroundColor: colors.surface, paddingHorizontal: space.lg,
+    fontFamily: fonts.medium, fontSize: 16, color: colors.ink, borderWidth: 1.5, borderColor: colors.border,
   },
-  segmented: {
-    flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 4,
+  pills: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
+  pill: {
+    height: 38, paddingHorizontal: space.lg, borderRadius: radius.pill, justifyContent: 'center',
+    borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface,
   },
-  segment: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm + 2 },
-  segmentActive: { backgroundColor: colors.surface, ...shadow.card },
-  error: { backgroundColor: colors.dangerSoft, borderRadius: radius.sm, padding: space.md },
+  back: {
+    width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
+    ...shadow.card,
+  },
+  error: { backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: space.md },
 });

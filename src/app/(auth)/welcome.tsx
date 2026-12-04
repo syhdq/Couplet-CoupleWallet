@@ -3,41 +3,45 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Txt } from '@/components/ui';
-import { colors, radius, shadow, space } from '@/theme/tokens';
+import { colors, radius, space } from '@/theme/tokens';
 
 const POINTS = [
-  { emoji: '💬', title: 'Catat secepat chat', body: 'Ketik "kopi 35rb" — selesai. Kategori terisi otomatis.' },
-  { emoji: '💑', title: 'Dompet bersama, real-time', body: 'Kalian berdua lihat pengeluaran rumah tangga yang sama, langsung sinkron.' },
-  { emoji: '🔒', title: 'Dompet pribadi tetap privat', body: 'Pasanganmu tidak bisa melihat saldo maupun transaksi pribadimu. Dijamin di database.' },
+  { emoji: '💬', bg: colors.kunyitSoft, title: 'Catat seperti chat', body: 'Tulis “kopi 35rb”, kategorinya terisi sendiri.' },
+  { emoji: '💑', bg: colors.sharedSoft, title: 'Satu dompet untuk berdua', body: 'Kalian melihat catatan yang sama, langsung tersinkron.' },
+  { emoji: '🔒', bg: colors.privateSoft, title: 'Dompet pribadi tetap rahasia', body: 'Pasanganmu tidak bisa melihat transaksi pribadimu.' },
 ];
 
 export default function Welcome() {
   return (
-    <SafeAreaView style={styles.root}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <View style={styles.hero}>
-        <View style={styles.logo}>
-          <Text style={{ fontSize: 40 }}>💑</Text>
+        {/* Dua lingkaran yang saling menumpuk: kamu & pasangan */}
+        <View style={styles.pair}>
+          <View style={[styles.dot, { backgroundColor: colors.shared }]} />
+          <View style={[styles.dot, styles.dotRight, { backgroundColor: colors.private }]} />
         </View>
-        <Txt variant="display" style={{ textAlign: 'center' }}>Couplet</Txt>
-        <Txt variant="body" color={colors.muted} style={{ textAlign: 'center' }}>
-          Dompet pengeluaran untuk berdua.
+        <Txt variant="hero" style={{ fontSize: 48, lineHeight: 52 }}>Satu dompet,{'\n'}dua orang.</Txt>
+        <Txt variant="body" color={colors.inkSoft} style={{ fontSize: 16, lineHeight: 23 }}>
+          Couplet mencatat pengeluaran rumah tangga kalian, dan tetap menjaga yang pribadi.
         </Txt>
       </View>
 
-      <View style={{ gap: space.md }}>
+      <View style={{ gap: space.lg }}>
         {POINTS.map((p) => (
           <View key={p.title} style={styles.point}>
-            <Text style={{ fontSize: 26 }}>{p.emoji}</Text>
-            <View style={{ flex: 1, gap: 2 }}>
+            <View style={[styles.tile, { backgroundColor: p.bg }]}>
+              <Text style={{ fontSize: 22 }}>{p.emoji}</Text>
+            </View>
+            <View style={{ flex: 1, gap: 1 }}>
               <Txt variant="heading">{p.title}</Txt>
-              <Txt variant="caption" style={{ fontSize: 13, lineHeight: 18 }}>{p.body}</Txt>
+              <Txt variant="caption" style={{ fontSize: 13.5, lineHeight: 19 }}>{p.body}</Txt>
             </View>
           </View>
         ))}
       </View>
 
-      <View style={{ gap: space.sm }}>
-        <Button title="Mulai — buat akun" onPress={() => router.push('/sign-up')} />
+      <View style={{ gap: space.xs }}>
+        <Button title="Buat akun" onPress={() => router.push('/sign-up')} />
         <Button title="Saya sudah punya akun" variant="ghost" onPress={() => router.push('/sign-in')} />
       </View>
     </SafeAreaView>
@@ -45,14 +49,14 @@ export default function Welcome() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg, padding: space.xl, justifyContent: 'space-between' },
-  hero: { alignItems: 'center', gap: space.sm, marginTop: space.xxl },
-  logo: {
-    width: 84, height: 84, borderRadius: 28, backgroundColor: colors.sharedSoft,
-    alignItems: 'center', justifyContent: 'center', marginBottom: space.sm,
+  root: {
+    flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.xl, paddingTop: space.xl,
+    paddingBottom: space.md, justifyContent: 'space-between', gap: space.xl,
   },
-  point: {
-    flexDirection: 'row', gap: space.lg, alignItems: 'center', backgroundColor: colors.surface,
-    padding: space.lg, borderRadius: radius.lg, ...shadow.card,
-  },
+  hero: { gap: space.md, marginTop: space.xl },
+  pair: { flexDirection: 'row', marginBottom: space.md },
+  dot: { width: 56, height: 56, borderRadius: 28, borderWidth: 4, borderColor: colors.bg },
+  dotRight: { marginLeft: -18 },
+  point: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
+  tile: { width: 46, height: 46, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

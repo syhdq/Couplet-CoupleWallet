@@ -23,8 +23,8 @@ export function EmojiPicker({ value, onChange }: { value: string; onChange: (e: 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   cell: {
-    width: 54, height: 54, borderRadius: radius.md, backgroundColor: colors.surface,
-    alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent',
+    width: 54, height: 54, borderRadius: radius.pill, backgroundColor: colors.surface,
+    alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: 'transparent',
   },
-  active: { borderColor: colors.shared, backgroundColor: colors.sharedSoft },
+  active: { borderColor: colors.ink, backgroundColor: colors.kunyitSoft },
 });

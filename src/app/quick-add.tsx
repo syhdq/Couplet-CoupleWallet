@@ -100,8 +100,8 @@ export default function QuickAdd() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <View>
-          <Txt variant="heading">Catat cepat ✍️</Txt>
-          <Txt variant="caption">Ketik seperti chat. Satu tap untuk simpan.</Txt>
+          <Txt variant="title">Catat</Txt>
+          <Txt variant="caption">Ketik seperti chat, simpan dengan satu ketukan.</Txt>
         </View>
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.close} accessibilityLabel="Tutup">
           <Ionicons name="close" size={22} color={colors.ink} />
@@ -115,7 +115,7 @@ export default function QuickAdd() {
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           <BotBubble>
-            Hai! Mau catat apa? Contoh: <Text style={{ fontFamily: fonts.bold }}>“kopi kenangan 35rb”</Text> atau{' '}
+            Habis beli apa? Tulis saja, misalnya <Text style={{ fontFamily: fonts.bold }}>“kopi kenangan 35rb”</Text> atau{' '}
             <Text style={{ fontFamily: fonts.bold }}>“beli galon 22rb pribadi”</Text>.
           </BotBubble>
           {drafts.map((d) => (
@@ -194,8 +194,8 @@ function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
       <View style={[styles.savedCard, { backgroundColor: c.bg }]}>
         <Text style={{ fontSize: 18 }}>✅</Text>
         <View style={{ flex: 1 }}>
-          <Txt variant="label" color={c.fg}>Tersimpan di {walletLabel(draft.saved.wallet)}</Txt>
-          <Txt variant="caption">{cat.emoji} {parsed.note || cat.name} · {formatRupiah(parsed.amount ?? 0)}</Txt>
+          <Txt variant="heading" color={c.deep}>Tersimpan di {walletLabel(draft.saved.wallet)}</Txt>
+          <Txt variant="caption">{cat.emoji} {parsed.note || cat.name}, {formatRupiah(parsed.amount ?? 0)}</Txt>
         </View>
         <Pressable onPress={onUndo} hitSlop={10}><Txt variant="label" color={colors.muted}>Batalkan</Txt></Pressable>
       </View>
@@ -222,7 +222,7 @@ function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
             {draft.aiLoading ? (
               <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
                 <ActivityIndicator size="small" color={colors.muted} />
-                <Txt variant="caption">✨ memahami…</Txt>
+                <Txt variant="caption">AI sedang membaca…</Txt>
               </View>
             ) : null}
           </Pressable>
@@ -268,7 +268,7 @@ function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
             {formatRupiah(parsed.amount)}
           </Txt>
           {parsed.assumedThousands ? (
-            <Txt variant="caption" color={colors.shared}>Maksudnya {formatRupiah(parsed.amount)}? Ketuk untuk ubah.</Txt>
+            <Txt variant="caption" color={colors.sharedDeep}>Maksudnya {formatRupiah(parsed.amount)}? Ketuk angkanya untuk mengubah.</Txt>
           ) : null}
         </Pressable>
       )}
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end', maxWidth: '80%', backgroundColor: colors.ink, paddingHorizontal: space.lg,
     paddingVertical: space.md, borderRadius: radius.lg, borderBottomRightRadius: 6,
   },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md, ...shadow.card },
+  card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: space.xl, gap: space.lg, ...shadow.card },
   savedCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg, padding: space.md + 2 },
   catIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   noteInput: { fontFamily: fonts.bold, fontSize: 17, color: colors.ink, padding: 0 },
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
   },
   amountEdit: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   amountInput: { flex: 1, fontFamily: fonts.extrabold, fontSize: 30, color: colors.ink, padding: 0 },
-  walletBtn: { flex: 1, height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  walletBtn: { flex: 1, height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   suggestion: {
     backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9,
     borderWidth: 1, borderColor: colors.border,
@@ -345,5 +345,5 @@ const styles = StyleSheet.create({
     flex: 1, height: 50, borderRadius: radius.pill, backgroundColor: colors.surface, paddingHorizontal: space.lg,
     fontFamily: fonts.medium, fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.border,
   },
-  send: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.shared, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.shared, alignItems: 'center', justifyContent: 'center' },
 });

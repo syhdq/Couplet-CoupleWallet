@@ -1,15 +1,16 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { TxRow } from '@/components/TxRow';
-import { Card, Screen, Segmented, Txt } from '@/components/ui';
+import { Divider, Pills, Screen, Txt } from '@/components/ui';
 import { useCouple, useDeleteTransaction, useMonthTransactions, useWallets } from '@/features/data';
 import { friendlyError } from '@/features/errors';
 import { useUserId } from '@/features/session';
 import type { Transaction, WalletType } from '@/features/types';
-import { addMonths, dayKey, dayLabel, isSameMonth, monthLabel } from '@/lib/dates';
+import { addMonths, dayKey, dayLabel, isSameMonth, monthLabel, monthName } from '@/lib/dates';
 import { formatRupiah } from '@/lib/money';
-import { colors, radius, space } from '@/theme/tokens';
+import { colors, space } from '@/theme/tokens';
 
 type Filter = 'all' | WalletType;
 
@@ -48,7 +49,7 @@ export default function Transactions() {
       return Platform.OS === 'web' ? window.alert(msg) : Alert.alert('Tidak bisa dihapus', msg);
     }
     const run = () => del.mutate(t.id, { onError: (e) => Alert.alert('Gagal', friendlyError(e)) });
-    const label = `${t.note || 'Transaksi'} · ${formatRupiah(t.amount)}`;
+    const label = `${t.note || 'Transaksi'}, ${formatRupiah(t.amount)}`;
     if (Platform.OS === 'web') return window.confirm(`Hapus ${label}?`) && run();
     Alert.alert('Hapus transaksi?', label, [
       { text: 'Batal', style: 'cancel' },
@@ -59,78 +60,84 @@ export default function Transactions() {
   const isCurrentMonth = isSameMonth(month, new Date());
 
   return (
-    <Screen>
-      <Txt variant="title">Transaksi</Txt>
-
+    <Screen withDock>
       <View style={styles.monthRow}>
-        <Pressable onPress={() => setMonth((m) => addMonths(m, -1))} hitSlop={12} style={styles.arrow} accessibilityLabel="Bulan sebelumnya">
-          <Txt variant="heading">‹</Txt>
+        <View style={{ flex: 1 }}>
+          <Txt variant="caption">{month.getFullYear()}</Txt>
+          <Txt variant="display">{monthName(month)}</Txt>
+        </View>
+        <Pressable onPress={() => setMonth((m) => addMonths(m, -1))} hitSlop={8} style={styles.arrow} accessibilityLabel="Bulan sebelumnya">
+          <Ionicons name="chevron-back" size={20} color={colors.ink} />
         </Pressable>
-        <Txt variant="heading">{monthLabel(month)}</Txt>
         <Pressable
-          onPress={() => !isCurrentMonth && setMonth((m) => addMonths(m, 1))}
-          hitSlop={12} style={[styles.arrow, isCurrentMonth && { opacity: 0.3 }]} accessibilityLabel="Bulan berikutnya">
-          <Txt variant="heading">›</Txt>
+          onPress={() => !isCurrentMonth && setMonth((m) => addMonths(m, 1))} disabled={isCurrentMonth}
+          hitSlop={8} style={[styles.arrow, isCurrentMonth && { opacity: 0.3 }]} accessibilityLabel="Bulan berikutnya">
+          <Ionicons name="chevron-forward" size={20} color={colors.ink} />
         </Pressable>
       </View>
 
-      <Segmented<Filter>
+      <Pills<Filter>
         value={filter}
         onChange={setFilter}
         options={[
           { value: 'all', label: 'Semua' },
-          { value: 'shared', label: '💑 Bersama' },
-          { value: 'private', label: '🔒 Pribadi' },
+          { value: 'shared', label: '💑 Bersama', tint: colors.shared },
+          { value: 'private', label: '🔒 Pribadi', tint: colors.private },
         ]}
       />
 
       <View style={styles.summary}>
-        <View style={{ flex: 1 }}>
-          <Txt variant="caption">Pengeluaran</Txt>
-          <Txt variant="title" style={{ fontSize: 22 }}>{formatRupiah(totalOut)}</Txt>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt variant="body" color={colors.inkSoft}>Total pengeluaran</Txt>
+          <Txt variant="title">{formatRupiah(totalOut)}</Txt>
         </View>
         {totalIn > 0 ? (
-          <View style={{ alignItems: 'flex-end' }}>
-            <Txt variant="caption">Pemasukan</Txt>
-            <Txt variant="heading" color={colors.success}>+{formatRupiah(totalIn)}</Txt>
+          <View style={{ alignItems: 'flex-end', gap: 2 }}>
+            <Txt variant="body" color={colors.inkSoft}>Pemasukan</Txt>
+            <Txt variant="subtitle" color={colors.privateDeep}>+{formatRupiah(totalIn)}</Txt>
           </View>
         ) : null}
       </View>
 
       {txs.isLoading ? (
-        <Txt color={colors.muted}>Memuat…</Txt>
+        <Txt color={colors.muted}>Memuat transaksi…</Txt>
       ) : groups.length === 0 ? (
-        <Card style={{ alignItems: 'center', gap: space.xs, paddingVertical: space.xxl }}>
-          <Text style={{ fontSize: 36 }}>🗓️</Text>
-          <Txt color={colors.muted}>Tidak ada transaksi di {monthLabel(month)}.</Txt>
-        </Card>
+        <View style={styles.empty}>
+          <Text style={{ fontSize: 34 }}>🗓️</Text>
+          <Txt variant="heading">Belum ada transaksi di {monthLabel(month)}</Txt>
+          <Txt variant="caption">Catatan yang kalian buat akan muncul di sini.</Txt>
+        </View>
       ) : (
         groups.map((g) => (
-          <Card key={dayKey(g.date)} style={{ gap: 0 }}>
+          <View key={dayKey(g.date)}>
             <View style={styles.dayHead}>
-              <Txt variant="label">{dayLabel(g.date)}</Txt>
-              <Txt variant="label" color={colors.muted}>{g.out > 0 ? `−${formatRupiah(g.out)}` : ''}</Txt>
+              <Txt variant="heading">{dayLabel(g.date)}</Txt>
+              {g.out > 0 ? <Txt variant="amount" color={colors.muted}>−{formatRupiah(g.out)}</Txt> : null}
             </View>
-            {g.items.map((t) => (
-              <TxRow key={t.id} tx={t} walletType={typeOf(t)} author={profiles.get(t.created_by)}
-                isMine={t.created_by === uid} onLongPress={() => confirmDelete(t)} />
+            {g.items.map((t, i) => (
+              <View key={t.id}>
+                {i > 0 ? <Divider inset={60} /> : null}
+                <TxRow tx={t} walletType={typeOf(t)} author={profiles.get(t.created_by)}
+                  isMine={t.created_by === uid} onLongPress={() => confirmDelete(t)} />
+              </View>
             ))}
-          </Card>
+          </View>
         ))
       )}
       {groups.length > 0 ? (
-        <Txt variant="caption" style={{ textAlign: 'center' }}>Tekan lama sebuah transaksi untuk menghapus.</Txt>
+        <Txt variant="caption" style={{ textAlign: 'center' }}>Tekan lama transaksimu untuk menghapusnya.</Txt>
       ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  arrow: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  summary: { flexDirection: 'row', alignItems: 'flex-end' },
+  monthRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
+  arrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  summary: { flexDirection: 'row', alignItems: 'flex-end', paddingVertical: space.sm },
   dayHead: {
-    flexDirection: 'row', justifyContent: 'space-between', paddingBottom: space.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, marginBottom: space.xs,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline',
+    paddingTop: space.lg, paddingBottom: space.xs,
   },
+  empty: { alignItems: 'center', gap: space.xs, paddingVertical: space.xxxl },
 });

@@ -1,18 +1,17 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { EmojiPicker } from '@/components/EmojiPicker';
 import { InviteCard } from '@/components/InviteCard';
-import { Avatar, Button, Card, ErrorText, Field, Screen, Segmented, Txt } from '@/components/ui';
+import { Avatar, BackButton, Button, Card, ErrorText, Field, Pills, Screen, SectionTitle, Txt } from '@/components/ui';
 import { useCouple, useProfile, useUpdateBudget, useUpdateProfile, useWallets } from '@/features/data';
 import { friendlyError } from '@/features/errors';
 import { useSession } from '@/features/session';
 import type { Wallet, WalletType } from '@/features/types';
 import { supabase } from '@/lib/supabase';
 import { digitsToNumber, formatRupiah } from '@/lib/money';
-import { colors, space, walletColor } from '@/theme/tokens';
+import { colors, radius, space, walletColor } from '@/theme/tokens';
 
 export default function Settings() {
   const { session } = useSession();
@@ -29,22 +28,20 @@ export default function Settings() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={styles.back} accessibilityLabel="Kembali">
-          <Ionicons name="chevron-back" size={22} color={colors.ink} />
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
         <Txt variant="title">Pengaturan</Txt>
       </View>
 
       {/* Profil */}
       <Card style={{ gap: space.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Avatar emoji={emoji} size={52} bg={colors.sharedSoft} />
+          <Avatar emoji={emoji} size={56} bg={colors.kunyitSoft} />
           <View style={{ flex: 1 }}>
-            <Txt variant="heading">{profile.data?.display_name}</Txt>
+            <Txt variant="subtitle">{profile.data?.display_name}</Txt>
             <Txt variant="caption">{session?.user.email}</Txt>
           </View>
           <Pressable onPress={() => setEditingProfile((v) => !v)} hitSlop={10}>
-            <Txt variant="label" color={colors.shared}>{editingProfile ? 'Tutup' : 'Ubah'}</Txt>
+            <Txt variant="label" color={colors.sharedDeep}>{editingProfile ? 'Tutup' : 'Ubah profil'}</Txt>
           </Pressable>
         </View>
         {editingProfile ? (
@@ -59,41 +56,46 @@ export default function Settings() {
       </Card>
 
       {/* Budget */}
-      <Txt variant="label" style={styles.section}>BUDGET BULANAN</Txt>
-      {wallets.data?.shared ? <BudgetCard wallet={wallets.data.shared} hint="Dilihat & bisa diubah berdua." /> : null}
+      <SectionTitle>Budget bulanan</SectionTitle>
+      {wallets.data?.shared ? <BudgetCard wallet={wallets.data.shared} hint="Kalian berdua bisa melihat dan mengubahnya." /> : null}
       {wallets.data?.private ? <BudgetCard wallet={wallets.data.private} hint="Hanya kamu yang bisa melihat." /> : null}
 
       {/* Dompet default */}
-      <Txt variant="label" style={styles.section}>TOMBOL UTAMA SAAT MENCATAT</Txt>
-      <Card style={{ gap: space.sm }}>
-        <Segmented<WalletType>
+      <SectionTitle>Simpan ke mana biasanya</SectionTitle>
+      <View style={{ gap: space.sm }}>
+        <Pills<WalletType>
           value={profile.data?.default_wallet ?? 'shared'}
           onChange={(v) => updateProfile.mutate({ default_wallet: v })}
-          options={[{ value: 'shared', label: '💑 Bersama' }, { value: 'private', label: '🔒 Pribadi' }]}
+          options={[
+            { value: 'shared', label: '💑 Bersama', tint: colors.shared },
+            { value: 'private', label: '🔒 Pribadi', tint: colors.private },
+          ]}
         />
-        <Txt variant="caption">Tombol ini yang disorot di kartu konfirmasi. Kamu tetap bisa pilih yang lain dengan 1 tap, atau ketik “pribadi”/“bersama” di kalimat.</Txt>
-      </Card>
+        <Txt variant="caption" style={{ fontSize: 13, lineHeight: 19 }}>
+          Dompet ini jadi tombol utama saat mencatat. Yang lain tetap bisa dipilih dengan satu ketukan, atau tulis “pribadi” di kalimatnya.
+        </Txt>
+      </View>
 
       {/* Pasangan */}
-      <Txt variant="label" style={styles.section}>PASANGAN</Txt>
+      <SectionTitle>Pasangan</SectionTitle>
       {partner ? (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <Avatar emoji={partner.avatar_emoji} size={44} bg={colors.sharedSoft} />
           <View style={{ flex: 1 }}>
             <Txt variant="heading">{partner.display_name}</Txt>
-            <Txt variant="caption">Terhubung di Dompet Bersama 💑</Txt>
+            <Txt variant="caption">Terhubung di dompet bersama</Txt>
           </View>
         </Card>
       ) : couple.data ? (
         <InviteCard couple={couple.data} />
       ) : null}
 
-      <Card style={{ gap: space.xs, backgroundColor: colors.privateSoft }}>
-        <Txt variant="label" color={colors.private}>🔒 Soal privasi</Txt>
-        <Txt variant="caption" style={{ fontSize: 13, lineHeight: 19 }}>
-          Transaksi & budget Dompet Pribadi dikunci di level database (Row Level Security). Pasanganmu secara teknis tidak bisa membacanya — bahkan lewat API.
+      <View style={styles.privacy}>
+        <Txt variant="heading" color={colors.privateDeep}>🔒 Dompet pribadi tetap rahasia</Txt>
+        <Txt variant="body" color={colors.inkSoft} style={{ fontSize: 14, lineHeight: 20 }}>
+          Transaksi dan budget pribadi dikunci langsung di database. Pasanganmu tidak bisa membacanya, termasuk lewat API.
         </Txt>
-      </Card>
+      </View>
 
       <Button title="Keluar" variant="danger" onPress={() => supabase.auth.signOut()} style={{ marginTop: space.md }} />
     </Screen>
@@ -109,7 +111,7 @@ function BudgetCard({ wallet, hint }: { wallet: Wallet; hint: string }) {
   return (
     <Card style={{ gap: space.sm }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Txt variant="heading" color={c.fg}>{wallet.emoji} {wallet.name}</Txt>
+        <Txt variant="heading" color={c.deep}>{wallet.emoji} {wallet.name}</Txt>
         <Txt variant="caption">{wallet.monthly_budget ? formatRupiah(wallet.monthly_budget) : 'Belum diatur'}</Txt>
       </View>
       <Field
@@ -130,6 +132,5 @@ function BudgetCard({ wallet, hint }: { wallet: Wallet; hint: string }) {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  section: { marginTop: space.sm, letterSpacing: 0.5, color: colors.muted },
+  privacy: { gap: space.xs, backgroundColor: colors.privateSoft, borderRadius: radius.lg, padding: space.lg },
 });

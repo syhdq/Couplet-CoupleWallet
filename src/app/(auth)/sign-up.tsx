@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 
-import { Button, Card, ErrorText, Field, Screen, Txt } from '@/components/ui';
+import { BackButton, Button, ErrorText, Field, Screen, Txt } from '@/components/ui';
 import { friendlyError } from '@/features/errors';
 import { supabase } from '@/lib/supabase';
 import { colors, space } from '@/theme/tokens';
@@ -32,13 +32,14 @@ export default function SignUp() {
   if (needsConfirm) {
     return (
       <Screen>
-        <Card style={{ gap: space.md, marginTop: space.xxxl }}>
-          <Txt variant="title">📬 Cek email kamu</Txt>
+        <View style={{ gap: space.md, marginTop: space.xxxl }}>
+          <Text style={{ fontSize: 48 }}>📬</Text>
+          <Txt variant="display">Cek email kamu</Txt>
           <Txt color={colors.inkSoft}>
-            Kami mengirim link konfirmasi ke {email}. Setelah dikonfirmasi, kembali ke sini dan masuk.
+            Link konfirmasi sudah dikirim ke {email}. Buka link itu, lalu kembali ke sini untuk masuk.
           </Txt>
-          <Button title="Ke halaman masuk" onPress={() => router.replace('/sign-in')} />
-        </Card>
+          <Button title="Masuk" onPress={() => router.replace('/sign-in')} style={{ marginTop: space.md }} />
+        </View>
       </Screen>
     );
   }
@@ -46,12 +47,10 @@ export default function SignUp() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Txt variant="label">← Kembali</Txt>
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
         <View style={{ gap: space.xs, marginTop: space.md }}>
-          <Txt variant="title">Buat akun ✨</Txt>
-          <Txt color={colors.muted}>Satu akun per orang. Pasanganmu nanti daftar sendiri.</Txt>
+          <Txt variant="display">Buat akun</Txt>
+          <Txt color={colors.inkSoft}>Satu akun untuk satu orang. Pasanganmu nanti daftar sendiri.</Txt>
         </View>
         <Field label="Nama panggilan" value={name} onChangeText={setName} placeholder="mis. Ayah, Bunda, Dika"
           autoComplete="name" textContentType="nickname" />
@@ -60,7 +59,7 @@ export default function SignUp() {
         <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry hint="Minimal 6 karakter"
           autoComplete="new-password" textContentType="newPassword" placeholder="••••••" onSubmitEditing={submit} />
         <ErrorText>{error}</ErrorText>
-        <Button title="Daftar" loading={loading} disabled={!name.trim() || !email || password.length < 6} onPress={submit} />
+        <Button title="Buat akun" loading={loading} disabled={!name.trim() || !email || password.length < 6} onPress={submit} />
         <Button title="Sudah punya akun? Masuk" variant="ghost" onPress={() => router.replace('/sign-in')} />
       </Screen>
     </KeyboardAvoidingView>

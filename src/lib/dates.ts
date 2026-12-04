@@ -21,3 +21,6 @@ export function dayLabel(d: Date, now = new Date()): string {
 
 export const timeLabel = (d: Date) =>
   `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** "Kamis, 4 Desember" */
+export const longDateLabel = (d: Date) => `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;

@@ -130,24 +130,24 @@ export default function Report() {
         <Txt variant="caption">Belum ada pengeluaran di bulan ini.</Txt>
       ) : (
         <View style={styles.donutCard}>
-          <View style={{ alignItems: 'center' }}
+          <View
             accessible accessibilityLabel={`Diagram pengeluaran per kategori. ${groups.map((g, i) =>
               `${groupInfo(g.slug, i).name} ${Math.round(g.share * 100)} persen`).join(', ')}`}>
             <DonutChart
               selected={sel?.slug ?? null}
               onSelect={setPicked}
-              segments={groups.map((g, i) => ({ key: g.slug, value: g.total, color: groupInfo(g.slug, i).color, label: groupInfo(g.slug, i).name }))}>
+              segments={groups.map((g, i) => ({ key: g.slug, value: g.total, color: groupInfo(g.slug, i).color, label: shortName(g.slug, groupInfo(g.slug, i).name) }))}>
               {sel ? (
                 <>
                   <Text style={{ fontSize: 22 }}>{groupInfo(sel.slug, groups.indexOf(sel)).emoji}</Text>
                   <Txt variant="caption" numberOfLines={1}>{groupInfo(sel.slug, groups.indexOf(sel)).name}</Txt>
-                  <Txt variant="heading" numberOfLines={1} adjustsFontSizeToFit>{formatCompact(sel.total)}</Txt>
+                  <Txt variant="subtitle" numberOfLines={1} adjustsFontSizeToFit style={styles.donutTotal}>{formatCompact(sel.total)}</Txt>
                   <Txt variant="caption">{Math.round(sel.share * 100)}%</Txt>
                 </>
               ) : (
                 <>
                   <Txt variant="caption">Total</Txt>
-                  <Txt variant="heading" numberOfLines={1} adjustsFontSizeToFit>{formatCompact(spent)}</Txt>
+                  <Txt variant="subtitle" numberOfLines={1} adjustsFontSizeToFit style={styles.donutTotal}>{formatCompact(spent)}</Txt>
                   <Txt variant="caption">{groups.reduce((n, g) => n + g.count, 0)} transaksi</Txt>
                 </>
               )}
@@ -384,6 +384,9 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
   );
 }
 
+/** Label di sekeliling donat cukup kata pertama ("Kebutuhan Rumah" → "Kebutuhan"); nama lengkap ada di daftar. */
+const shortName = (slug: string, name: string) => (slug === OTHER_GROUP ? 'Lainnya' : name.split(/[\s&]+/)[0]);
+
 /** Warna irisan donat: palet kategorikal tervalidasi untuk latar gelap (aman buta warna), urutan tetap. */
 const SLICE_COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23'];
 const OTHER_COLOR = '#5E584D';
@@ -393,6 +396,7 @@ const styles = StyleSheet.create({
     gap: space.lg, backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: space.lg,
     paddingHorizontal: space.sm, borderWidth: 1, borderColor: colors.border,
   },
+  donutTotal: { fontFamily: fonts.displayHeavy, fontSize: 26, lineHeight: 30 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10, paddingHorizontal: space.sm, borderRadius: radius.md },
   swatch: { width: 12, height: 12, borderRadius: 4 },
   monthRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },

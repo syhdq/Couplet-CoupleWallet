@@ -36,17 +36,21 @@ npx supabase link --project-ref mvarkdkvxlfxmssfgtfb
 npx supabase db push
 ```
 
-### c. Deploy AI parser (Gemini)
+### c. Deploy AI: parser kalimat & scan struk (Gemini)
 Ambil API key di Google AI Studio, lalu (butuh `login` + `link` dari Opsi B):
 ```bash
 npx supabase functions deploy parse-expense
+```
+```bash
+npx supabase functions deploy scan-receipt
 ```
 ```bash
 npx supabase secrets set GEMINI_API_KEY=isi_key_kamu_di_sini
 ```
 Opsional ganti model: `npx supabase secrets set GEMINI_MODEL=gemini-3.8-flash`
 
-> Tanpa langkah c pun app tetap jalan: parser lokal menangani kalimat umum ("kopi 35rb", "galon 22rb"), AI hanya dipanggil untuk kalimat yang ambigu.
+> Tanpa langkah c pun app tetap jalan: parser lokal menangani kalimat umum ("kopi 35rb", "galon 22rb"), AI hanya dipanggil untuk kalimat yang ambigu. Scan struk butuh `scan-receipt` + `GEMINI_API_KEY`; foto struk hanya dikirim ke Gemini untuk dibaca, tidak disimpan.
+> Batas pemakaian AI: 200 per orang per hari; satu scan struk dihitung 3.
 
 ---
 
@@ -76,8 +80,11 @@ Lalu tekan **`i`** (iOS Simulator) atau **`a`** (Android Emulator). Expo Go akan
 - **Tombol + / “Catat cepat”** → ketik seperti chat: `kopi kenangan 35rb`, `beli galon 22rb`, `bensin 50rb pribadi`, `gajian 8jt`.
   Nominal yang dikenali: `35rb`, `35k`, `35 ribu`, `1,5jt`, `Rp35.000`, `goceng`, `ceban`, `1jt 250rb`.
 - Kartu konfirmasi → **1 tap** di **💑 Bersama** atau **🔒 Pribadi**. Ketuk emoji untuk ganti kategori, ketuk nominal untuk ubah.
-- **Beranda** → Jatah Aman Hari Ini = (budget − terpakai sebelum hari ini) ÷ sisa hari, dikurangi pengeluaran hari ini.
+- **Keypad** (tombol 🔢 Keypad di layar Catat, atau tekan lama **+ Catat** di dock) → ketik nominal, bisa dihitung (`70000 ÷ 2`), tombol `000`, pilih kategori, 1 tap simpan. Tombol "Hari ini/Kemarin" untuk transaksi kemarin. Layar Catat mengingat mode terakhir.
+- **Scan struk** (ikon kamera di layar Catat, atau aksi cepat di Beranda) → foto struk, nama toko + total + tanggal + kategori terisi otomatis, tinggal 1 tap.
+- **Beranda** → kartu dompet bertumpuk: geser kartu atau ketuk kartu belakang untuk ganti dompet. Jatah Aman Hari Ini = (budget − terpakai sebelum hari ini) ÷ sisa hari, dikurangi pengeluaran hari ini.
 - **Transaksi** → filter Semua / Bersama / Pribadi per bulan. Tekan lama untuk hapus (hanya transaksi yang kamu catat).
+- **Kalender keuangan** (ikon kalender di Transaksi) → tanggal makin emas = makin boros, daftar 3 hari paling boros, ketuk tanggal untuk lihat isinya.
 - **Avatar di kanan atas** → Pengaturan: budget bulanan, profil, tombol dompet utama, kode undangan.
 
 ---
@@ -92,7 +99,7 @@ Lalu tekan **`i`** (iOS Simulator) atau **`a`** (Android Emulator). Expo Go akan
 ## 5. Pengujian
 
 ```bash
-npm test             # unit test parser + Safe-to-Spend (vitest)
+npm test             # unit test parser, Safe-to-Spend, kalkulator keypad, kalender (vitest)
 ```
 ```bash
 npm run typecheck && npx eslint .
@@ -108,7 +115,7 @@ src/app/            layar (Expo Router): (auth) · (onboarding) · (tabs) · qui
 src/features/       data (TanStack Query + Supabase), sesi, AI, realtime
 src/parser/         parser kalimat lokal + kamus kategori
 src/lib/            supabase client, budget/Safe-to-Spend, format Rupiah & tanggal
-supabase/           migrations (skema + RLS), Edge Function parse-expense, uji RLS
+supabase/           migrations (skema + RLS), Edge Function parse-expense & scan-receipt, uji RLS
 ```
 
 ## Keamanan

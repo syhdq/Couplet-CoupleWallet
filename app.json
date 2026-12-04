@@ -35,6 +35,14 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Couplet memakai kamera untuk memotret struk belanja.",
+          "photosPermission": "Couplet membuka galeri untuk memilih foto struk belanja.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

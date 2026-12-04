@@ -31,7 +31,9 @@ couplet/
 │   └── theme/tokens.ts              # warna, spacing, font
 ├── supabase/
 │   ├── migrations/                  # 0001 skema+RLS+RPC · 0002 kategori · 0003 rate limit AI
-│   ├── functions/parse-expense/     # Edge Function → Gemini
+│   ├── functions/_shared/ai.ts      # verifikasi user, batas harian, panggilan Gemini
+│   ├── functions/parse-expense/     # Edge Function: kalimat → transaksi
+│   ├── functions/scan-receipt/      # Edge Function: foto struk → transaksi (gambar tidak disimpan)
 │   └── tests/                       # uji privasi RLS (22 skenario) + runner
 ├── docs/ARCHITECTURE.md
 └── .env.example                     # EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_KEY
@@ -124,3 +126,9 @@ Fase 1: **email + password** (paling mudah dites di simulator, tanpa deep link/S
 6. ✅ Home dashboard (Safe-to-Spend, ringkasan 2 dompet) + realtime
 7. ✅ Daftar transaksi + filter Bersama/Pribadi/Bulan + hapus
 8. ✅ Panduan setup di Mac (README)
+
+## 9. Status Fase 2
+
+1. ✅ Scan struk: kamera/galeri → Edge Function `scan-receipt` (Gemini) → toko, total, tanggal, kategori → 1 tap
+2. ✅ Speed keypad + kalkulator (tanpa `eval`, 19 unit test), tombol `000`, Hari ini/Kemarin
+3. ✅ Kalender keuangan: heatmap pengeluaran harian, hari paling boros, detail per tanggal

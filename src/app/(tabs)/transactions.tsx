@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { FinanceCalendar } from '@/components/FinanceCalendar';
 import { TxRow } from '@/components/TxRow';
 import { Divider, Pills, Screen, Txt } from '@/components/ui';
 import { useCouple, useDeleteTransaction, useMonthTransactions, useWallets } from '@/features/data';
@@ -11,9 +12,10 @@ import { useUserId } from '@/features/session';
 import type { Transaction, WalletType } from '@/features/types';
 import { addMonths, dayKey, dayLabel, isSameMonth, monthLabel, monthName } from '@/lib/dates';
 import { formatRupiah } from '@/lib/money';
-import { colors, space } from '@/theme/tokens';
+import { colors, radius, space } from '@/theme/tokens';
 
 type Filter = 'all' | WalletType;
+type View_ = 'list' | 'calendar';
 
 export default function Transactions() {
   const uid = useUserId();
@@ -27,6 +29,8 @@ export default function Transactions() {
     setLastNav(at);
     setFilter(fromParam);
   }
+  const [view, setView] = useState<View_>('list');
+  const [pickedDay, setPickedDay] = useState<number | null>(null);
   const wallets = useWallets();
   const couple = useCouple();
   const txs = useMonthTransactions(month);
@@ -67,6 +71,33 @@ export default function Transactions() {
   };
 
   const isCurrentMonth = isSameMonth(month, new Date());
+  const today = isCurrentMonth ? new Date().getDate() : null;
+  const changeMonth = (n: number) => {
+    setMonth((m) => addMonths(m, n));
+    setPickedDay(null);
+  };
+
+  // Kalender: hari terpilih, default hari ini (bulan berjalan) atau hari paling boros
+  const fallbackDay = today ?? groups.reduce<{ day: number; out: number } | null>(
+    (best, g) => (!best || g.out > best.out ? { day: g.date.getDate(), out: g.out } : best), null)?.day ?? null;
+  const selectedDay = pickedDay ?? fallbackDay;
+  const dayGroup = groups.find((g) => g.date.getDate() === selectedDay);
+
+  const renderGroup = (g: (typeof groups)[number], title: string) => (
+    <View key={dayKey(g.date)}>
+      <View style={styles.dayHead}>
+        <Txt variant="heading">{title}</Txt>
+        {g.out > 0 ? <Txt variant="amount" color={colors.muted}>−{formatRupiah(g.out)}</Txt> : null}
+      </View>
+      {g.items.map((t, i) => (
+        <View key={t.id}>
+          {i > 0 ? <Divider inset={60} /> : null}
+          <TxRow tx={t} walletType={typeOf(t)} author={profiles.get(t.created_by)}
+            isMine={t.created_by === uid} onLongPress={() => confirmDelete(t)} />
+        </View>
+      ))}
+    </View>
+  );
 
   return (
     <Screen withDock>
@@ -75,11 +106,11 @@ export default function Transactions() {
           <Txt variant="caption">{month.getFullYear()}</Txt>
           <Txt variant="display">{monthName(month)}</Txt>
         </View>
-        <Pressable onPress={() => setMonth((m) => addMonths(m, -1))} hitSlop={8} style={styles.arrow} accessibilityLabel="Bulan sebelumnya">
+        <Pressable onPress={() => changeMonth(-1)} hitSlop={8} style={styles.arrow} accessibilityLabel="Bulan sebelumnya">
           <Ionicons name="chevron-back" size={20} color={colors.ink} />
         </Pressable>
         <Pressable
-          onPress={() => !isCurrentMonth && setMonth((m) => addMonths(m, 1))} disabled={isCurrentMonth}
+          onPress={() => !isCurrentMonth && changeMonth(1)} disabled={isCurrentMonth}
           hitSlop={8} style={[styles.arrow, isCurrentMonth && { opacity: 0.3 }]} accessibilityLabel="Bulan berikutnya">
           <Ionicons name="chevron-forward" size={20} color={colors.ink} />
         </Pressable>
@@ -99,13 +130,20 @@ export default function Transactions() {
         <View style={{ flex: 1, gap: 2 }}>
           <Txt variant="body" color={colors.inkSoft}>Total pengeluaran</Txt>
           <Txt variant="title">{formatRupiah(totalOut)}</Txt>
+          {totalIn > 0 ? (
+            <Txt variant="caption" style={{ fontSize: 13 }}>Pemasukan <Txt variant="caption" style={{ fontSize: 13, color: colors.success }}>+{formatRupiah(totalIn)}</Txt></Txt>
+          ) : null}
         </View>
-        {totalIn > 0 ? (
-          <View style={{ alignItems: 'flex-end', gap: 2 }}>
-            <Txt variant="body" color={colors.inkSoft}>Pemasukan</Txt>
-            <Txt variant="subtitle" color={colors.privateDeep}>+{formatRupiah(totalIn)}</Txt>
-          </View>
-        ) : null}
+        <View style={styles.viewToggle}>
+          {(['list', 'calendar'] as const).map((v) => (
+            <Pressable key={v} onPress={() => setView(v)} style={[styles.viewBtn, view === v && { backgroundColor: colors.accent }]}
+              accessibilityRole="tab" accessibilityState={{ selected: view === v }}
+              accessibilityLabel={v === 'list' ? 'Tampilan daftar' : 'Tampilan kalender'}>
+              <Ionicons name={v === 'list' ? 'list' : 'calendar-outline'} size={18}
+                color={(view === v ? colors.onInk : colors.inkSoft) as string} />
+            </Pressable>
+          ))}
+        </View>
       </View>
 
       {txs.isLoading ? (
@@ -116,22 +154,17 @@ export default function Transactions() {
           <Txt variant="heading">Belum ada transaksi di {monthLabel(month)}</Txt>
           <Txt variant="caption">Catatan yang kalian buat akan muncul di sini.</Txt>
         </View>
+      ) : view === 'calendar' ? (
+        <>
+          <FinanceCalendar month={month} txs={visible} selected={selectedDay} onSelect={setPickedDay} today={today} />
+          {dayGroup ? renderGroup(dayGroup, dayLabel(dayGroup.date)) : selectedDay ? (
+            <Txt variant="caption" style={{ textAlign: 'center', paddingVertical: space.lg }}>
+              Tidak ada catatan di tanggal {selectedDay}.
+            </Txt>
+          ) : null}
+        </>
       ) : (
-        groups.map((g) => (
-          <View key={dayKey(g.date)}>
-            <View style={styles.dayHead}>
-              <Txt variant="heading">{dayLabel(g.date)}</Txt>
-              {g.out > 0 ? <Txt variant="amount" color={colors.muted}>−{formatRupiah(g.out)}</Txt> : null}
-            </View>
-            {g.items.map((t, i) => (
-              <View key={t.id}>
-                {i > 0 ? <Divider inset={60} /> : null}
-                <TxRow tx={t} walletType={typeOf(t)} author={profiles.get(t.created_by)}
-                  isMine={t.created_by === uid} onLongPress={() => confirmDelete(t)} />
-              </View>
-            ))}
-          </View>
-        ))
+        groups.map((g) => renderGroup(g, dayLabel(g.date)))
       )}
       {groups.length > 0 ? (
         <Txt variant="caption" style={{ textAlign: 'center' }}>Tekan lama transaksimu untuk menghapusnya.</Txt>
@@ -141,6 +174,8 @@ export default function Transactions() {
 }
 
 const styles = StyleSheet.create({
+  viewToggle: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.pill, padding: 3, borderWidth: 1, borderColor: colors.border },
+  viewBtn: { width: 36, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   monthRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   arrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   summary: { flexDirection: 'row', alignItems: 'flex-end', paddingVertical: space.sm },

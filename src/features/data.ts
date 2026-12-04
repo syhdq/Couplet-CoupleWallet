@@ -164,7 +164,7 @@ export type NewTransaction = {
   category_slug: CategorySlug;
   note: string;
   raw_input?: string;
-  source?: 'chat' | 'manual';
+  source?: 'chat' | 'manual' | 'receipt';
   occurred_at?: string;
 };
 

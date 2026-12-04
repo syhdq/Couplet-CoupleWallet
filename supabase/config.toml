@@ -5,3 +5,6 @@ project_id = "couplet"
 # JWT diverifikasi di dalam function (supabase.auth.getUser), agar kompatibel
 # dengan JWT signing keys & publishable key Supabase yang baru.
 verify_jwt = false
+
+[functions.scan-receipt]
+verify_jwt = false

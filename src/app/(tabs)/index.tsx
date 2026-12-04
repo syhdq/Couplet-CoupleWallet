@@ -52,7 +52,7 @@ export default function Home() {
     { key: 'add', label: 'Catat', icon: 'add', onPress: () => router.push({ pathname: '/quick-add', params: { wallet: active } }) },
     { key: 'income', label: 'Pemasukan', icon: 'arrow-down', onPress: () => router.push({ pathname: '/quick-add', params: { wallet: active, kind: 'income' } }) },
     { key: 'history', label: 'Riwayat', icon: 'receipt-outline', onPress: () => openHistory(active) },
-    { key: 'budget', label: 'Budget', icon: 'pie-chart-outline', onPress: () => router.push('/settings') },
+    { key: 'scan', label: 'Scan struk', icon: 'scan-outline', onPress: () => router.push({ pathname: '/quick-add', params: { wallet: active, mode: 'chat', scan: 'camera' } }) },
   ];
 
   return (

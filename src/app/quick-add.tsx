@@ -1,18 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Txt } from '@/components/ui';
+import { SpeedKeypad } from '@/components/SpeedKeypad';
+import { Pills, Txt } from '@/components/ui';
 import { mergeParse, parseWithAi } from '@/features/ai';
 import { useAddTransaction, useDeleteTransaction, useProfile, useWallets, walletLabel } from '@/features/data';
 import { friendlyError } from '@/features/errors';
+import {
+  pickReceiptPhoto, receiptDateToIso, receiptErrorMessage, scanReceipt, type ReceiptSource,
+} from '@/features/receipt';
 import type { WalletType } from '@/features/types';
+import { dayLabel } from '@/lib/dates';
 import { digitsToNumber, formatRupiah } from '@/lib/money';
 import { CATEGORIES, getCategory } from '@/parser/categories';
 import { parseQuickInput, type ParsedInput } from '@/parser/parseQuickInput';
@@ -27,7 +33,12 @@ type Draft = {
   saving: WalletType | null;
   saved: { wallet: WalletType; txId: string } | null;
   error: string | null;
+  /** Ada kalau draft berasal dari foto struk */
+  receipt?: { uri: string; date: string | null };
 };
+
+type Mode = 'chat' | 'keypad';
+const MODE_KEY = 'couplet.addMode';
 
 const SUGGESTIONS = ['kopi kenangan 35rb', 'beli galon 22rb', 'makan siang 30rb', 'bensin 50rb', 'gajian 8jt'];
 const INCOME_SUGGESTIONS = ['gajian 8jt', 'bonus 2jt', 'jualan online 350rb', 'transfer dari ibu 500rb'];
@@ -39,8 +50,21 @@ const haptic = (kind: 'success' | 'light') => {
 
 export default function QuickAdd() {
   // Dibuka dari aksi cepat di kartu dompet: dompet & jenis sudah terpilih
-  const params = useLocalSearchParams<{ wallet?: WalletType; kind?: 'income' }>();
+  const params = useLocalSearchParams<{ wallet?: WalletType; kind?: 'income'; mode?: Mode; scan?: ReceiptSource }>();
   const incomeMode = params.kind === 'income';
+  // Chat atau keypad: dari parameter, kalau tidak ada pakai pilihan terakhir
+  const [mode, setModeState] = useState<Mode | null>(() =>
+    params.mode === 'chat' || params.mode === 'keypad' ? params.mode : null);
+  useEffect(() => {
+    if (mode) return;
+    AsyncStorage.getItem(MODE_KEY)
+      .then((v) => setModeState(v === 'keypad' ? 'keypad' : 'chat'))
+      .catch(() => setModeState('chat'));
+  }, [mode]);
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    AsyncStorage.setItem(MODE_KEY, m).catch(() => {});
+  };
   const profile = useProfile();
   const wallets = useWallets();
   const add = useAddTransaction();
@@ -73,6 +97,59 @@ export default function QuickAdd() {
     }
   };
 
+  // ── Scan struk ──
+  const startScan = async (source: ReceiptSource) => {
+    let photo: Awaited<ReturnType<typeof pickReceiptPhoto>>;
+    try {
+      photo = await pickReceiptPhoto(source);
+    } catch (e) {
+      const msg = receiptErrorMessage(e);
+      if (Platform.OS === 'web') window.alert(msg); else Alert.alert('Scan struk', msg);
+      return;
+    }
+    if (!photo) return;
+    const id = String(++seq.current);
+    const empty: ParsedInput = {
+      amount: null, kind: 'expense', categorySlug: 'lainnya', note: '', walletHint: null, confidence: 'low', assumedThousands: false,
+    };
+    setDrafts((ds) => [...ds, {
+      id, raw: 'Foto struk', parsed: empty, aiLoading: true, touched: false, saving: null, saved: null, error: null,
+      receipt: { uri: photo.uri, date: null },
+    }]);
+    try {
+      const r = await scanReceipt(photo);
+      patch(id, (d) => ({
+        aiLoading: false,
+        receipt: { uri: photo.uri, date: r.date },
+        ...(d.touched || d.saved ? {} : {
+          parsed: { ...d.parsed, amount: r.total, categorySlug: r.categorySlug, note: r.merchant, confidence: r.total ? 'high' : 'low' },
+        }),
+        error: !r.isReceipt ? 'Foto ini sepertinya bukan struk. Isi manual atau foto ulang.'
+          : r.total ? null : 'Total belum terbaca. Isi nominalnya manual.',
+      }));
+    } catch (e) {
+      patch(id, { aiLoading: false, error: receiptErrorMessage(e) });
+    }
+  };
+
+  const askScan = () => {
+    if (Platform.OS === 'web') return void startScan('library');
+    Alert.alert('Scan struk', 'Ambil foto struk dari mana?', [
+      { text: 'Kamera', onPress: () => startScan('camera') },
+      { text: 'Galeri', onPress: () => startScan('library') },
+      { text: 'Batal', style: 'cancel' },
+    ]);
+  };
+
+  // Dibuka dari tombol "Scan struk" di Beranda: langsung buka kamera
+  const autoScan = useRef(false);
+  useEffect(() => {
+    if (autoScan.current || (params.scan !== 'camera' && params.scan !== 'library')) return;
+    autoScan.current = true;
+    startScan(Platform.OS === 'web' ? 'library' : params.scan);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.scan]);
+
   const save = (d: Draft, wallet: WalletType) => {
     const w = wallet === 'shared' ? wallets.data?.shared : wallets.data?.private;
     if (!w || !d.parsed.amount) return;
@@ -84,8 +161,9 @@ export default function QuickAdd() {
         kind: d.parsed.kind,
         category_slug: d.parsed.categorySlug,
         note: d.parsed.note || getCategory(d.parsed.categorySlug).name,
-        raw_input: d.raw,
-        source: 'chat',
+        raw_input: d.receipt ? undefined : d.raw,
+        source: d.receipt ? 'receipt' : 'chat',
+        occurred_at: d.receipt?.date ? receiptDateToIso(d.receipt.date) : undefined,
       },
       {
         onSuccess: (tx) => {
@@ -110,13 +188,25 @@ export default function QuickAdd() {
       <View style={styles.header}>
         <View>
           <Txt variant="title">{incomeMode ? 'Catat pemasukan' : 'Catat'}</Txt>
-          <Txt variant="caption">Ketik seperti chat, simpan dengan satu ketukan.</Txt>
+          <Txt variant="caption">
+            {mode === 'keypad' ? 'Ketik nominal, pilih kategori, simpan.' : 'Ketik seperti chat, simpan dengan satu ketukan.'}
+          </Txt>
         </View>
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.close} accessibilityLabel="Tutup">
           <Ionicons name="close" size={22} color={colors.ink} />
         </Pressable>
       </View>
+      <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
+        <Pills<Mode>
+          value={mode ?? 'chat'}
+          onChange={setMode}
+          options={[{ value: 'chat', label: '💬 Chat' }, { value: 'keypad', label: '🔢 Keypad' }]}
+        />
+      </View>
 
+      {mode === null ? <View style={{ flex: 1 }} /> : mode === 'keypad' ? (
+        <SpeedKeypad defaultWallet={defaultWallet} initialKind={incomeMode ? 'income' : 'expense'} />
+      ) : (
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={8}>
         <ScrollView
           ref={scroll}
@@ -135,9 +225,13 @@ export default function QuickAdd() {
           )}
           {drafts.map((d) => (
             <View key={d.id} style={{ gap: space.sm }}>
-              <View style={styles.userBubble}>
-                <Txt color={colors.onInk}>{d.raw}</Txt>
-              </View>
+              {d.receipt ? (
+                <Image source={{ uri: d.receipt.uri }} style={styles.receiptThumb} accessibilityLabel="Foto struk" />
+              ) : (
+                <View style={styles.userBubble}>
+                  <Txt color={colors.onInk}>{d.raw}</Txt>
+                </View>
+              )}
               <DraftCard
                 draft={d}
                 defaultWallet={d.parsed.walletHint ?? defaultWallet}
@@ -161,6 +255,9 @@ export default function QuickAdd() {
         ) : null}
 
         <View style={styles.inputBar}>
+          <Pressable onPress={askScan} style={styles.camera} accessibilityRole="button" accessibilityLabel="Scan struk">
+            <Ionicons name="camera-outline" size={22} color={colors.accent as string} />
+          </Pressable>
           <TextInput
             value={text}
             onChangeText={setText}
@@ -179,6 +276,7 @@ export default function QuickAdd() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      )}
     </SafeAreaView>
   );
 }
@@ -237,7 +335,7 @@ function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
             {draft.aiLoading ? (
               <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
                 <ActivityIndicator size="small" color={colors.muted} />
-                <Txt variant="caption">AI sedang membaca…</Txt>
+                <Txt variant="caption">{draft.receipt ? 'Membaca struk…' : 'AI sedang membaca…'}</Txt>
               </View>
             ) : null}
           </Pressable>
@@ -288,6 +386,12 @@ function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
         </Pressable>
       )}
 
+      {draft.receipt?.date ? (
+        <View style={styles.dateChip}>
+          <Ionicons name="calendar-outline" size={14} color={colors.sharedDeep as string} />
+          <Txt variant="caption" color={colors.sharedDeep}>Tanggal struk: {dayLabel(new Date(receiptDateToIso(draft.receipt.date)))}</Txt>
+        </View>
+      ) : null}
       {draft.error ? <Txt variant="caption" color={colors.danger}>{draft.error}</Txt> : null}
 
       <View style={{ flexDirection: 'row', gap: space.sm }}>
@@ -362,6 +466,18 @@ const styles = StyleSheet.create({
   input: {
     flex: 1, height: 50, borderRadius: radius.pill, backgroundColor: colors.surface, paddingHorizontal: space.lg,
     fontFamily: fonts.medium, fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.border,
+  },
+  camera: {
+    width: 50, height: 50, borderRadius: 25, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: colors.border,
+  },
+  receiptThumb: {
+    alignSelf: 'flex-end', width: 132, height: 176, borderRadius: radius.lg, borderBottomRightRadius: 6,
+    backgroundColor: colors.surface,
+  },
+  dateChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: colors.sharedSoft,
+    borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5,
   },
   send: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.shared, alignItems: 'center', justifyContent: 'center' },
 });

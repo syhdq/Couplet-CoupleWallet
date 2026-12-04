@@ -1,0 +1,241 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Haptics from 'expo-haptics';
+import { useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { Txt } from '@/components/ui';
+import { useAddTransaction, useDeleteTransaction, useWallets, walletLabel } from '@/features/data';
+import { friendlyError } from '@/features/errors';
+import type { TxKind, WalletType } from '@/features/types';
+import { evaluate, formatExpr, hasOperator, pressKey } from '@/lib/calc';
+import { formatRupiah } from '@/lib/money';
+import { CATEGORIES, getCategory, type CategorySlug } from '@/parser/categories';
+import { parseQuickInput } from '@/parser/parseQuickInput';
+import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
+
+const KEYS = [
+  ['7', '8', '9', '÷'],
+  ['4', '5', '6', '×'],
+  ['1', '2', '3', '−'],
+  ['000', '0', '⌫', '+'],
+];
+
+const haptic = (kind: 'tap' | 'success') => {
+  if (Platform.OS === 'web') return;
+  if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+};
+
+type Saved = { wallet: WalletType; txId: string; label: string };
+
+/**
+ * Input manual cepat: ketik nominal (bisa dihitung, mis. 35000÷2), pilih kategori,
+ * lalu satu ketukan ke Dompet Bersama atau Pribadi.
+ */
+export function SpeedKeypad({ defaultWallet, initialKind = 'expense' }: { defaultWallet: WalletType; initialKind?: TxKind }) {
+  const wallets = useWallets();
+  const add = useAddTransaction();
+  const del = useDeleteTransaction();
+
+  const [expr, setExpr] = useState('');
+  const [kind, setKind] = useState<TxKind>(initialKind);
+  const [note, setNote] = useState('');
+  const [picked, setPicked] = useState<CategorySlug | null>(initialKind === 'income' ? 'pemasukan' : null);
+  const [yesterday, setYesterday] = useState(false);
+  const [saving, setSaving] = useState<WalletType | null>(null);
+  const [saved, setSaved] = useState<Saved | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const amount = evaluate(expr);
+  const valid = amount !== null && amount > 0;
+  // Kategori ditebak dari catatan sampai pengguna memilih sendiri
+  const guessed = note.trim() ? parseQuickInput(note).categorySlug : 'lainnya';
+  const category: CategorySlug = picked ?? (kind === 'income' ? 'pemasukan' : guessed);
+
+  const press = (key: string) => {
+    haptic('tap');
+    setSaved(null);
+    setExpr((e) => pressKey(e, key));
+  };
+
+  const toggleKind = () => {
+    const next: TxKind = kind === 'expense' ? 'income' : 'expense';
+    setKind(next);
+    setPicked(next === 'income' ? 'pemasukan' : null);
+  };
+
+  const save = (wallet: WalletType) => {
+    const w = wallet === 'shared' ? wallets.data?.shared : wallets.data?.private;
+    if (!w || !valid) return;
+    setSaving(wallet);
+    setError(null);
+    const occurred = new Date();
+    if (yesterday) occurred.setDate(occurred.getDate() - 1);
+    const label = note.trim() || getCategory(category).name;
+    add.mutate(
+      {
+        wallet_id: w.id, amount: amount!, kind, category_slug: category, note: label,
+        raw_input: hasOperator(expr) ? formatExpr(expr) : undefined, source: 'manual',
+        occurred_at: occurred.toISOString(),
+      },
+      {
+        onSuccess: (tx) => {
+          haptic('success');
+          setSaved({ wallet, txId: tx.id, label: `${getCategory(category).emoji} ${label}, ${formatRupiah(amount!)}` });
+          setExpr('');
+          setNote('');
+          setPicked(kind === 'income' ? 'pemasukan' : null);
+          setSaving(null);
+        },
+        onError: (e) => { setError(friendlyError(e)); setSaving(null); },
+      },
+    );
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.top} keyboardShouldPersistTaps="handled">
+        {saved ? (
+          <View style={[styles.saved, { backgroundColor: walletColor(saved.wallet).bg }]}>
+            <Text style={{ fontSize: 16 }}>✅</Text>
+            <View style={{ flex: 1 }}>
+              <Txt variant="label" color={walletColor(saved.wallet).deep}>Tersimpan di {walletLabel(saved.wallet)}</Txt>
+              <Txt variant="caption" numberOfLines={1}>{saved.label}</Txt>
+            </View>
+            <Pressable hitSlop={10} onPress={() => del.mutate(saved.txId, { onSuccess: () => setSaved(null) })}>
+              <Txt variant="label" color={colors.muted}>Batalkan</Txt>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {/* Nominal */}
+        <View style={styles.display}>
+          <View style={styles.chips}>
+            <Pressable onPress={toggleKind} style={[styles.chip, kind === 'income' && { backgroundColor: colors.successSoft }]}>
+              <Txt variant="caption" color={kind === 'income' ? colors.success : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>
+                {kind === 'income' ? 'Pemasukan' : 'Pengeluaran'}
+              </Txt>
+            </Pressable>
+            <Pressable onPress={() => setYesterday((v) => !v)} style={[styles.chip, yesterday && { backgroundColor: colors.sharedSoft }]}>
+              <Txt variant="caption" color={yesterday ? colors.sharedDeep : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>
+                {yesterday ? 'Kemarin' : 'Hari ini'}
+              </Txt>
+            </Pressable>
+          </View>
+          <Txt variant="caption" style={styles.expr} numberOfLines={1}>
+            {hasOperator(expr) ? formatExpr(expr) : ' '}
+          </Txt>
+          <Text style={[styles.amount, !expr && { color: colors.muted }]} numberOfLines={1} adjustsFontSizeToFit
+            accessibilityLabel={`Nominal ${formatRupiah(amount ?? 0)}`}>
+            {formatRupiah(amount ?? 0)}
+          </Text>
+        </View>
+
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          placeholder="Catatan, mis. galon (opsional)"
+          placeholderTextColor={colors.muted}
+          style={styles.note}
+          returnKeyType="done"
+        />
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}
+          keyboardShouldPersistTaps="handled">
+          {CATEGORIES.filter((c) => (kind === 'income') === (c.slug === 'pemasukan') || c.slug === 'lainnya').map((c) => {
+            const on = c.slug === category;
+            return (
+              <Pressable key={c.slug} onPress={() => setPicked(c.slug)}
+                style={[styles.cat, on && { borderColor: colors.accent, backgroundColor: colors.sharedSoft }]}>
+                <Text style={{ fontSize: 16 }}>{c.emoji}</Text>
+                <Txt variant="caption" color={on ? colors.sharedDeep : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>{c.name}</Txt>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        {error ? <Txt variant="caption" color={colors.danger}>{error}</Txt> : null}
+      </ScrollView>
+
+      {/* Tombol angka */}
+      <View style={styles.pad}>
+        {KEYS.map((row) => (
+          <View key={row.join()} style={styles.row}>
+            {row.map((k) => {
+              const op = '÷×−+'.includes(k);
+              return (
+                <Pressable
+                  key={k}
+                  onPress={() => press(k)}
+                  onLongPress={k === '⌫' ? () => press('C') : undefined}
+                  accessibilityRole="button"
+                  accessibilityLabel={k === '⌫' ? 'Hapus (tekan lama untuk kosongkan)' : k}
+                  style={({ pressed }) => [styles.key, op && styles.keyOp, pressed && styles.keyPressed]}>
+                  {k === '⌫' ? (
+                    <Ionicons name="backspace-outline" size={24} color={colors.ink as string} />
+                  ) : (
+                    <Text style={[styles.keyText, op && { color: colors.accent, fontSize: 26 }]}>{k}</Text>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+
+        <View style={[styles.row, { marginTop: space.xs }]}>
+          {(['shared', 'private'] as const).map((w) => {
+            const c = walletColor(w);
+            const primary = w === defaultWallet;
+            return (
+              <Pressable
+                key={w}
+                disabled={!valid || !!saving}
+                onPress={() => save(w)}
+                style={({ pressed }) => [
+                  styles.save, { backgroundColor: primary ? c.fg : c.bg },
+                  !valid && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.97 }] },
+                ]}>
+                {saving === w ? (
+                  <ActivityIndicator color={primary ? colors.onInk : c.fg} />
+                ) : (
+                  <Txt variant="heading" style={{ fontSize: 15 }} color={primary ? colors.onInk : c.deep}>
+                    {w === 'shared' ? '💑 Bersama' : '🔒 Pribadi'}
+                  </Txt>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  top: { paddingHorizontal: space.lg, gap: space.md, paddingBottom: space.md, flexGrow: 1, justifyContent: 'flex-end' },
+  saved: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg, padding: space.md },
+  display: { alignItems: 'flex-end', gap: 2 },
+  chips: { flexDirection: 'row', gap: space.sm, alignSelf: 'flex-start', marginBottom: space.sm },
+  chip: { backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
+  expr: { fontSize: 15, color: colors.inkSoft },
+  amount: { fontFamily: fonts.display, fontSize: 52, lineHeight: 60, color: colors.ink, letterSpacing: -0.5 },
+  note: {
+    height: 48, borderRadius: radius.pill, backgroundColor: colors.surface, paddingHorizontal: space.lg,
+    fontFamily: fonts.medium, fontSize: 15, color: colors.ink, borderWidth: 1, borderColor: colors.border,
+  },
+  cat: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: radius.pill,
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
+  },
+  pad: {
+    paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.sm, gap: space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border,
+  },
+  row: { flexDirection: 'row', gap: space.sm },
+  key: {
+    flex: 1, height: 58, borderRadius: radius.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
+  },
+  keyOp: { backgroundColor: colors.surfaceAlt },
+  keyPressed: { backgroundColor: colors.border, transform: [{ scale: 0.96 }] },
+  keyText: { fontFamily: fonts.medium, fontSize: 24, color: colors.ink },
+  save: { flex: 1, height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+});

@@ -54,6 +54,7 @@ export function Dock({ state, navigateToTab }: BottomTabBarProps) {
           accessibilityRole="button"
           accessibilityLabel="Catat transaksi"
           onPress={() => { tap(); router.push('/quick-add'); }}
+          onLongPress={() => { tap(); router.push({ pathname: '/quick-add', params: { mode: 'keypad' } }); }}
           style={({ pressed }) => [styles.add, pressed && { transform: [{ scale: 0.95 }] }]}>
           <Ionicons name="add" size={22} color={colors.onInk} />
           <Txt style={styles.addLabel} color={colors.onInk}>Catat</Txt>

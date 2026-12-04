@@ -5,6 +5,8 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, T
 
 import { Txt, useFocusRing } from '@/components/ui';
 import { WalletChips } from '@/components/WalletChips';
+import { useOffline } from '@/features/offline';
+import { AmountWarning } from '@/components/AmountWarning';
 import { useAddTransaction, useDeleteTransaction, useWalletBalances, useWallets, walletLabel } from '@/features/data';
 import { friendlyError } from '@/features/errors';
 import type { TxKind, Wallet, WalletType } from '@/features/types';
@@ -54,6 +56,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
   // Ketuk simpan saat nominal masih kosong: jelaskan, jangan diam saja
   const [nudge, setNudge] = useState(false);
   const noteFocus = useFocusRing();
+  const queued = useOffline().items;
 
   const cats = CATEGORIES.filter((c) => (kind === 'income') === (c.slug === 'pemasukan') || c.slug === 'lainnya');
   const half = Math.ceil(cats.length / 2);
@@ -119,11 +122,13 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
           <View style={[styles.saved, { backgroundColor: walletColor(saved.wallet).bg }]}>
             <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 16 }}>✅</Text>
             <View style={{ flex: 1 }}>
-              <Txt variant="label" color={walletColor(saved.wallet).deep}>Tersimpan di {saved.name}</Txt>
+              <Txt variant="label" color={walletColor(saved.wallet).deep}>
+                {queued.some((i) => i.id === saved.txId) ? `Disimpan di HP untuk ${saved.name}` : `Tersimpan di ${saved.name}`}
+              </Txt>
               <Txt variant="caption" numberOfLines={1}>{saved.label}</Txt>
             </View>
             <Pressable hitSlop={10} onPress={() => del.mutate(saved.txId, { onSuccess: () => setSaved(null) })}>
-              <Txt variant="label" color={colors.muted}>Batalkan</Txt>
+              <Txt variant="label" color={colors.accent}>Urungkan</Txt>
             </Pressable>
           </View>
         ) : null}
@@ -162,6 +167,8 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
             {formatRupiah(amount ?? 0)}
           </Text>
         </View>
+
+        <AmountWarning amount={valid ? amount : null} slug={category} kind={kind} />
 
         <TextInput maxFontSizeMultiplier={1.35}
           value={note}

@@ -1,7 +1,10 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Txt } from '@/components/ui';
+import { useOffline } from '@/features/offline';
+import { showToast } from '@/features/toast';
 import type { Profile, Transaction, WalletType } from '@/features/types';
 import { timeLabel } from '@/lib/dates';
 import { formatRupiah } from '@/lib/money';
@@ -20,6 +23,7 @@ type Props = {
 };
 
 export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName }: Props) {
+  const pending = useOffline().items.some((i) => i.id === tx.id);
   const cat = getCategory(tx.category_slug);
   const income = tx.kind === 'income';
   const transfer = tx.category_slug === 'transfer';
@@ -30,11 +34,13 @@ export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName 
 
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/tx/[id]', params: { id: tx.id } })}
+      onPress={() => (pending
+        ? showToast('Catatan ini menunggu sinyal. Bisa diubah setelah terkirim, atau tekan lama untuk menghapus.')
+        : router.push({ pathname: '/tx/[id]', params: { id: tx.id } }))}
       onLongPress={onLongPress}
       delayLongPress={350}
       accessibilityRole="button"
-      accessibilityLabel={`${tx.note || cat.name}, ${formatRupiah(tx.amount)}, ${who}`}
+      accessibilityLabel={`${tx.note || cat.name}, ${formatRupiah(tx.amount)}, ${who}${pending ? ', menunggu dikirim' : ''}`}
       accessibilityHint={isMine && !transfer ? 'Ketuk untuk mengubah atau menghapus' : 'Ketuk untuk melihat detail'}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
       <View style={[styles.icon, { backgroundColor: cat.color + '24' }]}>
@@ -53,13 +59,19 @@ export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName 
         <Txt variant="amount" color={transfer ? colors.muted : income ? colors.success : colors.ink}>
           {income ? '+' : '−'}{formatRupiah(tx.amount)}
         </Txt>
-        <Txt variant="caption">{timeLabel(new Date(tx.occurred_at))}</Txt>
+        {pending ? (
+          <View style={styles.pending}>
+            <Ionicons name="cloud-upload-outline" size={13} color={colors.muted} />
+            <Txt variant="caption">Menunggu</Txt>
+          </View>
+        ) : <Txt variant="caption">{timeLabel(new Date(tx.occurred_at))}</Txt>}
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  pending: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
   icon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   badge: {

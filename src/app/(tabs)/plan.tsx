@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, ErrorText, MoneyField, Screen, SectionTitle, Txt } from '@/components/ui';
 import {
-  spaceOf, useBills, useDeleteBill, useGoals, usePayBill, useUpdateBill, useWallets, walletLabel,
+  spaceOf, toastBillPaid, toastBillSkipped, useBills, useDeleteBill, useGoals, usePayBill, useUpdateBill, useWallets, walletLabel,
 } from '@/features/data';
 import { confirmAction } from '@/features/dialogs';
 import { friendlyError, isRetryable } from '@/features/errors';
@@ -102,7 +102,7 @@ function BillRow({ bill, walletName, space: walletSpace, focus }: {
   const payBill = () => {
     setPayTried(true);
     if (amount <= 0) return;
-    pay.mutate({ id: bill.id, amount }, { onSuccess: () => setOpen(false) });
+    pay.mutate({ id: bill.id, amount }, { onSuccess: (txId) => { setOpen(false); toastBillPaid(bill, amount, txId, walletName); } });
   };
   // Dibuka dari Beranda: tiap token `focus` baru membuka baris ini
   const [seen, setSeen] = useState<string | undefined>();
@@ -115,7 +115,9 @@ function BillRow({ bill, walletName, space: walletSpace, focus }: {
   const late = n < 0;
   const dueSoon = n <= 7;
 
-  const skip = () => update.mutate({ id: bill.id, next_due: nextDue(bill.next_due, bill.day_of_month) });
+  const skip = () => update.mutate({ id: bill.id, next_due: nextDue(bill.next_due, bill.day_of_month) }, {
+    onSuccess: () => toastBillSkipped(bill),
+  });
   const toggleAuto = () => update.mutate({ id: bill.id, auto_record: !bill.auto_record });
   const remove = () =>
     confirmAction('Hapus tagihan?', `${bill.name}, ${formatRupiah(bill.amount)} tiap tanggal ${bill.day_of_month}`, 'Hapus',

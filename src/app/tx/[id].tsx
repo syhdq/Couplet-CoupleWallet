@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { AmountWarning } from '@/components/AmountWarning';
 import { BackButton, Button, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
 import {
   useCouple, useDeleteTransaction, useTransaction, useUpdateTransaction, useWallets, walletLabel,
@@ -140,7 +141,8 @@ function EditForm({ tx }: { tx: Transaction }) {
           <View style={{ gap: space.xs }}>
             <MoneyField label="Nominal" value={amount} onChange={(n) => { setAmount(n); setMissing(false); }}
               style={{ fontFamily: fonts.display, fontSize: 26 }} />
-            {missing ? <Txt variant="caption" color={colors.danger}>Isi nominalnya dulu.</Txt> : null}
+            {missing ? <Txt variant="caption" color={colors.danger}>Isi nominalnya dulu.</Txt>
+              : amount !== tx.amount ? <AmountWarning amount={amount} slug={category} kind={kind} ignoreId={tx.id} /> : null}
           </View>
 
           <Field label="Catatan" value={note} onChangeText={setNote} placeholder={cat.name} maxLength={60} />

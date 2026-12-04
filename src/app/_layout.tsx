@@ -12,11 +12,12 @@ import { View } from 'react-native';
 import { Button, Txt } from '@/components/ui';
 import { useCouple, useProfile, useRealtimeSync } from '@/features/data';
 import { friendlyError, rawError } from '@/features/errors';
+import { startOffline } from '@/features/offline';
 import { queryClient } from '@/features/queryClient';
 import { Toaster } from '@/components/Toaster';
 import { SessionProvider, useSession } from '@/features/session';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import { colors, space } from '@/theme/tokens';
+import { colors, isLight, space } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -29,7 +30,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <StatusBar style="light" />
+        <StatusBar style={isLight ? 'dark' : 'light'} />
         {isSupabaseConfigured ? <RootNavigator fontsLoaded={fontsLoaded} /> : <ConfigMissing fontsLoaded={fontsLoaded} />}
         <Toaster />
       </SessionProvider>
@@ -43,6 +44,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
   const profile = useProfile();
   const couple = useCouple();
   useRealtimeSync();
+  // Antrean catatan offline: muat dari HP, kirim saat koneksi kembali
+  useEffect(() => startOffline(), []);
 
   const signedIn = !!session;
   const dataReady = !signedIn || (profile.isFetched && couple.isFetched);
@@ -87,6 +90,7 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="goal/[id]" />
         <Stack.Screen name="bill-new" />
         <Stack.Screen name="tx/[id]" />
+        <Stack.Screen name="help" />
       </Stack.Protected>
     </Stack>
   );

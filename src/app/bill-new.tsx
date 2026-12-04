@@ -79,7 +79,7 @@ export default function NewBill() {
           {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
             <Pressable key={d} onPress={() => setDay(d)} accessibilityRole="radio" accessibilityState={{ selected: d === day }}
               accessibilityLabel={`Tanggal ${d}`} style={[styles.day, d === day && { backgroundColor: colors.accent }]}>
-              <Txt variant="label" color={d === day ? colors.onInk : colors.inkSoft}>{d}</Txt>
+              <Txt variant="label" color={d === day ? colors.onAccent : colors.inkSoft}>{d}</Txt>
             </Pressable>
           ))}
         </View>

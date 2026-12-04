@@ -8,6 +8,7 @@ import { useAddGoalEntry, useCouple, useDeleteGoal, useDeleteGoalEntry, useGoals
 import { confirmAction as ask } from '@/features/dialogs';
 import { friendlyError, isRetryable } from '@/features/errors';
 import { useUserId } from '@/features/session';
+import { showToast } from '@/features/toast';
 import { fromYmd, monthlyNeeded } from '@/lib/bills';
 import { dayLabel, monthLabel } from '@/lib/dates';
 import { formatRupiah } from '@/lib/money';
@@ -49,7 +50,12 @@ export default function GoalDetail() {
     if (amount <= 0) return setMissing(true);
     add.mutate(
       { goalId: goal.id, amount: dir === 'in' ? amount : -amount, note: note.trim() },
-      { onSuccess: () => { setAmount(0); setNote(''); } },
+      {
+        onSuccess: () => {
+          showToast(dir === 'in' ? `${formatRupiah(amount)} ditabung ke ${goal.name}.` : `${formatRupiah(amount)} diambil dari ${goal.name}.`);
+          setAmount(0); setNote('');
+        },
+      },
     );
   };
 

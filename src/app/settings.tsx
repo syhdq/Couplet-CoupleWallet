@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -11,7 +12,7 @@ import { useSession } from '@/features/session';
 import type { Wallet, WalletType } from '@/features/types';
 import { supabase } from '@/lib/supabase';
 import { digitsToNumber, formatRupiah } from '@/lib/money';
-import { colors, radius, space, walletColor } from '@/theme/tokens';
+import { colors, edge, radius, space, walletColor } from '@/theme/tokens';
 
 export default function Settings() {
   const { session } = useSession();
@@ -97,6 +98,17 @@ export default function Settings() {
         </Txt>
       </View>
 
+      <SectionTitle>Bantuan</SectionTitle>
+      <Pressable onPress={() => router.push('/help')} accessibilityRole="link"
+        style={({ pressed }) => [styles.helpRow, pressed && { opacity: 0.8 }]}>
+        <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.accent} />
+        <View style={{ flex: 1, gap: 1 }}>
+          <Txt variant="heading">Cara mencatat</Txt>
+          <Txt variant="caption">Contoh kalimat, suara, struk, dan cara jatah aman dihitung</Txt>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+      </Pressable>
+
       <Button title="Keluar" variant="danger" onPress={() => supabase.auth.signOut()} style={{ marginTop: space.md }} />
     </Screen>
   );
@@ -129,5 +141,9 @@ function BudgetCard({ wallet, hint }: { wallet: Wallet; hint: string }) {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  helpRow: {
+    flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface,
+    borderRadius: radius.lg, padding: space.lg, ...edge,
+  },
   privacy: { gap: space.xs, backgroundColor: colors.privateSoft, borderRadius: radius.lg, padding: space.lg },
 });

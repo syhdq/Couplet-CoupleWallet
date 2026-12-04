@@ -47,13 +47,13 @@ export function WalletChips({
                 pressed && { transform: [{ scale: 0.97 }] },
               ]}>
               {savingId === w.id ? (
-                <ActivityIndicator size="small" color={on ? colors.onInk : colors.accent} />
+                <ActivityIndicator size="small" color={on ? colors.onAccent : colors.accent} />
               ) : (
                 <>
                   <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 15 }}>{w.emoji || p.emoji}</Text>
-                  <Txt variant="label" style={{ fontFamily: fonts.bold }} color={on ? colors.onInk : colors.ink}>{w.name}</Txt>
+                  <Txt variant="label" style={{ fontFamily: fonts.bold }} color={on ? colors.onAccent : colors.ink}>{w.name}</Txt>
                   {bal !== undefined ? (
-                    <Txt variant="caption" color={on ? colors.onInkMuted : colors.muted}>{formatCompact(bal)}</Txt>
+                    <Txt variant="caption" color={on ? colors.onAccentMuted : colors.muted}>{formatCompact(bal)}</Txt>
                   ) : null}
                   <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 10 }}>{w.type === 'private' ? '🔒' : '💑'}</Text>
                 </>

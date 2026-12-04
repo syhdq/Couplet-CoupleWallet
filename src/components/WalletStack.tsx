@@ -218,7 +218,7 @@ function WalletCard({ card, depth, layers, step, dragX, toss, onPress }: {
         accessibilityElementsHidden={hidden}
         importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
         accessibilityLabel={front
-          ? `${name}, ${label} ${formatRupiah(big)}. Ketuk untuk ${extra ? 'detail' : 'lihat riwayat'}`
+          ? `${name}, ${label} ${formatRupiah(big)}. Ketuk untuk ${extra ? 'detail' : 'rincian dan riwayat'}`
           : `Pindah ke ${name}`}
         style={({ pressed }) => [{ flex: 1 }, pressed && front && { transform: [{ scale: 0.985 }] }]}>
         <Animated.View style={[styles.card, fill]}>

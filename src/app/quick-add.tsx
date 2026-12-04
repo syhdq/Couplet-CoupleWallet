@@ -9,9 +9,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AmountWarning } from '@/components/AmountWarning';
 import { SpeedKeypad } from '@/components/SpeedKeypad';
 import { WalletChips } from '@/components/WalletChips';
-import { Grain, Pills, Txt, useFocusRing } from '@/components/ui';
+import { Grain, OfflineBanner, Pills, Txt, useFocusRing } from '@/components/ui';
 import { mergeParse, parseWithAi } from '@/features/ai';
 import { askCouplet, assistantErrorMessage, useAssistantContext, type AiAnswer } from '@/features/assistant';
 import {
@@ -31,6 +32,8 @@ import { recentRepeats } from '@/lib/recent';
 import { matchWallet, stripWalletName } from '@/lib/walletMatch';
 import { PICKABLE_CATEGORIES as CATEGORIES, getCategory } from '@/parser/categories';
 import { parseQuickInput, type ParsedInput } from '@/parser/parseQuickInput';
+import { useOffline } from '@/features/offline';
+import { showToast } from '@/features/toast';
 import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
 
 type Draft = {
@@ -60,9 +63,6 @@ const EMPTY: ParsedInput = {
   amount: null, kind: 'expense', categorySlug: 'lainnya', note: '', walletHint: null, confidence: 'low', assumedThousands: false,
 };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const notify = (title: string, msg: string) => {
-  if (Platform.OS === 'web') window.alert(msg); else Alert.alert(title, msg);
-};
 const haptic = (kind: 'success' | 'light') => {
   if (Platform.OS === 'web') return;
   if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -172,7 +172,7 @@ export default function QuickAdd() {
     try {
       photo = await pickReceiptPhoto(source);
     } catch (e) {
-      notify('Scan struk', receiptErrorMessage(e));
+      showToast(receiptErrorMessage(e));
       return;
     }
     if (!photo) return;
@@ -258,7 +258,7 @@ export default function QuickAdd() {
   };
   const voice = useVoiceRecorder(
     (uri, ms) => { void handleVoice(uri, ms); },
-    (e) => notify('Catat suara', voiceErrorMessage(e)),
+    (e) => showToast(voiceErrorMessage(e)),
   );
 
   const save = (d: Draft, w: Wallet | null | undefined) => {
@@ -308,6 +308,7 @@ export default function QuickAdd() {
           onChange={setMode}
           options={[{ value: 'chat', label: '💬 Chat' }, { value: 'keypad', label: '🔢 Keypad' }]}
         />
+        <View style={{ marginTop: space.sm }}><OfflineBanner /></View>
       </View>
 
       {mode === null ? <View style={{ flex: 1 }} /> : mode === 'keypad' ? (
@@ -358,12 +359,12 @@ export default function QuickAdd() {
                 <Image source={{ uri: d.receipt.uri }} style={styles.receiptThumb} accessibilityLabel="Foto struk" />
               ) : d.voice ? (
                 <View style={[styles.userBubble, styles.voiceBubble]}>
-                  <Ionicons name="mic" size={16} color={colors.onInk as string} />
-                  <Txt color={colors.onInk} style={{ flexShrink: 1 }}>{d.voice === 'pending' ? d.raw : `“${d.raw}”`}</Txt>
+                  <Ionicons name="mic" size={16} color={colors.onInverse as string} />
+                  <Txt color={colors.onInverse} style={{ flexShrink: 1 }}>{d.voice === 'pending' ? d.raw : `“${d.raw}”`}</Txt>
                 </View>
               ) : (
                 <View style={styles.userBubble}>
-                  <Txt color={colors.onInk}>{d.raw}</Txt>
+                  <Txt color={colors.onInverse}>{d.raw}</Txt>
                 </View>
               )}
               {d.voice === 'pending' ? (
@@ -467,20 +468,22 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
   onUndo: () => void;
 }) {
   const [pickCategory, setPickCategory] = useState(false);
+  const pendingIds = new Set(useOffline().items.map((i) => i.id));
   const [editAmount, setEditAmount] = useState(false);
   const { parsed } = draft;
   const cat = getCategory(parsed.categorySlug);
 
   if (draft.saved) {
     const c = walletColor(draft.saved.wallet);
+    const queued = pendingIds.has(draft.saved.txId);
     return (
       <View style={[styles.savedCard, { backgroundColor: c.bg }]}>
         <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 18 }}>✅</Text>
         <View style={{ flex: 1 }}>
-          <Txt variant="heading" color={c.deep}>Tersimpan di {draft.saved.name}</Txt>
+          <Txt variant="heading" color={c.deep}>{queued ? `Disimpan di HP untuk ${draft.saved.name}` : `Tersimpan di ${draft.saved.name}`}</Txt>
           <Txt variant="caption">{cat.emoji} {parsed.note || cat.name}, {formatRupiah(parsed.amount ?? 0)}</Txt>
         </View>
-        <Pressable onPress={onUndo} hitSlop={10}><Txt variant="label" color={colors.muted}>Batalkan</Txt></Pressable>
+        <Pressable onPress={onUndo} hitSlop={10}><Txt variant="label" color={colors.accent}>Urungkan</Txt></Pressable>
       </View>
     );
   }
@@ -556,6 +559,9 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
             <Txt variant="caption" color={colors.accent}>Maksudnya {formatRupiah(parsed.amount)}? Ketuk angkanya untuk mengubah.</Txt>
           ) : null}
         </Pressable>
+      )}
+      {parsed.assumedThousands ? null : (
+        <AmountWarning amount={parsed.amount} slug={parsed.categorySlug} kind={parsed.kind} />
       )}
 
       {draft.receipt?.date ? (

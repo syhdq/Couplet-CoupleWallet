@@ -7,7 +7,8 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 
-import { colors, DOCK_GAP, DOCK_HEIGHT, edge, fonts, radius, shadow, space } from '@/theme/tokens';
+import { flush, useOffline } from '@/features/offline';
+import { colors, isLight, DOCK_GAP, DOCK_HEIGHT, edge, fonts, radius, shadow, space } from '@/theme/tokens';
 
 const GRAIN = require('../../assets/images/grain.png');
 
@@ -67,12 +68,35 @@ export function Screen({
           contentContainerStyle={[styles.screenContent, { paddingBottom: bottom }, contentStyle]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
+          <OfflineBanner />
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.screenContent, { flex: 1, paddingBottom: bottom }, contentStyle]}>{children}</View>
+        <View style={[styles.screenContent, { flex: 1, paddingBottom: bottom }, contentStyle]}><OfflineBanner />{children}</View>
       )}
     </SafeAreaView>
+  );
+}
+
+/** Status koneksi satu baris di atas layar. Tidak muncul saat semuanya normal. */
+export function OfflineBanner() {
+  const { offline, items, sending } = useOffline();
+  const n = items.length;
+  if (!offline && !n) return null;
+  const text = sending ? `Mengirim ${n} catatan…`
+    : offline ? n ? `Sedang offline. ${n} catatan menunggu dikirim.` : 'Sedang offline. Catatan baru disimpan di HP dulu.'
+    : `${n} catatan menunggu dikirim.`;
+  return (
+    <View style={styles.offline} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      {sending ? <ActivityIndicator size="small" color={colors.muted} />
+        : <Ionicons name={offline ? 'cloud-offline-outline' : 'cloud-upload-outline'} size={17} color={colors.inkSoft} />}
+      <Txt variant="caption" color={colors.ink} style={{ flex: 1 }}>{text}</Txt>
+      {!offline && n > 0 && !sending ? (
+        <Pressable onPress={() => void flush()} hitSlop={10} accessibilityRole="button">
+          <Txt variant="caption" color={colors.accent} style={{ fontFamily: fonts.semibold }}>Kirim sekarang</Txt>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -269,7 +293,11 @@ export function ErrorText({ children, onRetry }: { children?: string | null; onR
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  grain: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0.5 },
+  grain: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: isLight ? 0.18 : 0.5 },
+  offline: {
+    flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm, minHeight: 40,
+  },
   screenContent: { paddingHorizontal: space.xl, paddingTop: space.lg, gap: space.lg },
   card: {
     backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, ...edge, ...shadow.soft,

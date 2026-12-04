@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeSafeToSpend, daysLeftIncludingToday } from './budget';
+import { computeSafeToSpend, daysLeftIncludingToday, unpaidBillsThisMonth } from './budget';
 import { formatCompact, formatRupiah } from './money';
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).toISOString();
@@ -29,6 +29,24 @@ describe('computeSafeToSpend', () => {
     ], now);
     expect(s.dailyAllowance).toBe(100_000);
     expect(s.remainingToday).toBe(-50_000);
+  });
+
+  it('tagihan belum dibayar disisihkan sebelum jatah harian', () => {
+    const s = computeSafeToSpend(3_000_000, [], now, 100_000);
+    expect(s.reserved).toBe(100_000);
+    expect(s.dailyAllowance).toBe(100_000); // (3.000.000 − 100.000) ÷ 29
+    expect(s.remainingMonth).toBe(3_000_000); // sisa bulan tetap uang yang belum terpakai
+  });
+
+  it('unpaidBillsThisMonth: jatuh tempo bulan ini & terlambat dihitung, bulan depan tidak', () => {
+    const bills = [
+      { amount: 350_000, next_due: '2026-12-05' },
+      { amount: 400_000, next_due: '2026-12-31' },
+      { amount: 99_000, next_due: '2026-11-28' }, // terlambat
+      { amount: 1_000_000, next_due: '2027-01-01' }, // sudah dibayar bulan ini
+    ];
+    expect(unpaidBillsThisMonth(bills, now)).toBe(849_000);
+    expect(unpaidBillsThisMonth([], now)).toBe(0);
   });
 
   it('tanpa budget', () => {

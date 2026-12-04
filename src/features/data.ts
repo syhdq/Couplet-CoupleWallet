@@ -1,14 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { friendlyError } from '@/features/errors';
+import { dequeue, insertOrQueue, isQueued, usePendingTx } from '@/features/offline';
 import { queryClient } from '@/features/queryClient';
 import { useUserId } from '@/features/session';
 import { showToast } from '@/features/toast';
 import type { Bill, CoupleInfo, Goal, GoalEntry, Profile, Transaction, TxKind, Wallet, WalletType } from '@/features/types';
 import { toYmd } from '@/lib/bills';
 import { startOfMonth, startOfNextMonth } from '@/lib/budget';
+import { formatRupiah } from '@/lib/money';
+import { mergePending, newId } from '@/lib/offlineQueue';
 import { supabase } from '@/lib/supabase';
 import type { CategorySlug } from '@/parser/categories';
 
@@ -90,9 +93,14 @@ export function useWallets() {
 /** Semua transaksi (pribadi milikku + bersama) di bulan tertentu. RLS menyaring sisanya. */
 export function useMonthTransactions(month: Date) {
   const uid = useUserId();
+  const pending = usePendingTx(uid);
+  const from = startOfMonth(month).toISOString();
+  const to = startOfNextMonth(month).toISOString();
   return useQuery({
     queryKey: ['transactions', uid, monthKey(month)],
     enabled: !!uid,
+    // Catatan offline yang belum terkirim tetap terlihat & ikut terhitung
+    select: pending.length ? (d: Transaction[]) => mergePending(d, pending, (t) => t.occurred_at >= from && t.occurred_at < to) : undefined,
     queryFn: async () =>
       unwrap(
         await supabase
@@ -103,6 +111,17 @@ export function useMonthTransactions(month: Date) {
           .order('occurred_at', { ascending: false }),
       ) as Transaction[],
   });
+}
+
+/**
+ * Riwayat untuk cek nominal janggal: bulan ini + bulan lalu (berbagi cache dengan Beranda & Laporan).
+ * Kosong selama memuat, jadi peringatan hanya muncul setelah data ada.
+ */
+export function useAmountHistory(): Transaction[] {
+  const [now] = useState(() => new Date());
+  const cur = useMonthTransactions(now);
+  const prev = useMonthTransactions(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  return [...(cur.data ?? []), ...(prev.data ?? [])].filter((t) => !t.transfer_id);
 }
 
 export type WalletsData = NonNullable<ReturnType<typeof useWallets>['data']>;
@@ -141,9 +160,11 @@ export function useMyRecentTransactions() {
 /** Transaksi terbaru satu dompet (semua bulan). */
 export function useWalletTransactions(walletId: string | undefined) {
   const uid = useUserId();
+  const pending = usePendingTx(uid);
   return useQuery({
     queryKey: ['transactions', uid, 'wallet', walletId],
     enabled: !!uid && !!walletId,
+    select: pending.length ? (d: Transaction[]) => mergePending(d, pending, (t) => t.wallet_id === walletId) : undefined,
     queryFn: async () =>
       unwrap(
         await supabase.from('transactions').select('*').eq('wallet_id', walletId!)
@@ -274,11 +295,17 @@ export type NewTransaction = {
   occurred_at?: string;
 };
 
+/** Simpan transaksi. Tanpa sinyal: masuk antrean di HP dan terkirim otomatis nanti. */
 export function useAddTransaction() {
   const qc = useQueryClient();
+  const uid = useUserId();
   return useMutation({
-    mutationFn: async (tx: NewTransaction) =>
-      unwrap(await supabase.from('transactions').insert(tx).select().single()) as Transaction,
+    // 'always': jangan ditahan React Query saat offline, antrean kita yang menangani
+    networkMode: 'always',
+    mutationFn: async (tx: NewTransaction) => {
+      if (!uid) throw new Error('Sesi berakhir. Masuk lagi untuk mencatat.');
+      return insertOrQueue({ ...tx, id: newId(), occurred_at: tx.occurred_at ?? new Date().toISOString() }, uid);
+    },
     onSuccess: () => invalidateMoney(qc),
   });
 }
@@ -287,7 +314,10 @@ export function useDeleteTransaction() {
   const qc = useQueryClient();
   return useMutation({
     /** Pindah saldo dihapus berpasangan (sisi keluar & masuk). */
+    networkMode: 'always',
     mutationFn: async (tx: string | Pick<Transaction, 'id' | 'transfer_id'>) => {
+      const id = typeof tx === 'string' ? tx : tx.id;
+      if (isQueued(id)) return dequeue(id); // belum pernah sampai server
       const q = supabase.from('transactions').delete();
       if (typeof tx !== 'string' && tx.transfer_id) unwrap(await q.eq('transfer_id', tx.transfer_id));
       else unwrap(await q.eq('id', typeof tx === 'string' ? tx : tx.id));
@@ -334,11 +364,39 @@ export const walletLabel = (t: WalletType) => (t === 'shared' ? 'Dompet Bersama'
  * id dan waktu dibuat baru. Pindah saldo tidak didukung (dibuat lewat RPC berpasangan).
  */
 export async function restoreTransaction(tx: Transaction) {
-  unwrap(await supabase.from('transactions').insert({
-    wallet_id: tx.wallet_id, amount: tx.amount, kind: tx.kind, category_slug: tx.category_slug, note: tx.note,
-    raw_input: tx.raw_input, source: tx.source, occurred_at: tx.occurred_at,
-  }));
+  await insertOrQueue({
+    id: newId(), wallet_id: tx.wallet_id, amount: tx.amount, kind: tx.kind, category_slug: tx.category_slug, note: tx.note,
+    raw_input: tx.raw_input ?? undefined, source: tx.source === 'transfer' || tx.source === 'bill' ? undefined : tx.source,
+    occurred_at: tx.occurred_at,
+  }, tx.created_by);
   invalidateMoney(queryClient);
+}
+
+/** Kembalikan jatuh tempo tagihan (urungkan Bayar/Lewati). Bayar juga menghapus transaksinya. */
+async function restoreBill(bill: Pick<Bill, 'id' | 'next_due'>, txId?: string) {
+  if (txId) unwrap(await supabase.from('transactions').delete().eq('id', txId));
+  unwrap(await supabase.from('bills').update({ next_due: bill.next_due }).eq('id', bill.id));
+  invalidateMoney(queryClient);
+  queryClient.invalidateQueries({ queryKey: ['bills'] });
+}
+
+const undoAction = (run: () => Promise<void>, done: string) => ({
+  label: 'Urungkan',
+  run: () => run().then(
+    () => showToast(done, undefined, 2500),
+    (e: unknown) => showToast(`Gagal mengurungkan: ${friendlyError(e)}`),
+  ),
+});
+
+/** Toast setelah tagihan dibayar. `bill` = keadaan sebelum dibayar. */
+export function toastBillPaid(bill: Pick<Bill, 'id' | 'name' | 'next_due'>, amount: number, txId: string, from?: string) {
+  showToast(`${bill.name} ${formatRupiah(amount)} dibayar${from ? ` dari ${from}` : ''}.`,
+    undoAction(() => restoreBill(bill, txId), 'Pembayaran dibatalkan.'));
+}
+
+/** Toast setelah tagihan dilewati bulan ini. `bill` = keadaan sebelum dilewati. */
+export function toastBillSkipped(bill: Pick<Bill, 'id' | 'name' | 'next_due'>) {
+  showToast(`${bill.name} dilewati bulan ini.`, undoAction(() => restoreBill(bill), 'Tagihan dikembalikan.'));
 }
 
 /** Toast setelah transaksi dihapus, dengan "Urungkan" (kecuali pindah saldo). */

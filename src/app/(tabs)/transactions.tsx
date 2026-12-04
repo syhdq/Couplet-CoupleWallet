@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FinanceCalendar } from '@/components/FinanceCalendar';
 import { TxRow } from '@/components/TxRow';
-import { Divider, Pills, Screen, Txt } from '@/components/ui';
+import { Divider, Pills, Screen, Txt, useFocusRing } from '@/components/ui';
 import { spaceOf, toastDeleted, useCouple, useDeleteTransaction, useMonthTransactions, useWallets } from '@/features/data';
 import { friendlyError } from '@/features/errors';
 import { useUserId } from '@/features/session';
@@ -13,7 +13,11 @@ import type { Transaction, WalletType } from '@/features/types';
 import { addMonths, dayKey, dayLabel, isSameMonth, monthLabel, monthName } from '@/lib/dates';
 import { isEarning, isSpending } from '@/lib/budget';
 import { formatRupiah } from '@/lib/money';
-import { colors, radius, space } from '@/theme/tokens';
+import { parseMonthParam, searchMatcher } from '@/lib/search';
+import { getCategory, isCategorySlug, type CategorySlug } from '@/parser/categories';
+import { confirmAction } from '@/features/dialogs';
+import { showToast } from '@/features/toast';
+import { colors, fonts, radius, space } from '@/theme/tokens';
 
 type Filter = 'all' | WalletType;
 type View_ = 'list' | 'calendar';
@@ -22,13 +26,23 @@ export default function Transactions() {
   const uid = useUserId();
   const [month, setMonth] = useState(() => addMonths(new Date(), 0));
   // "Riwayat"/"Lihat semua" dari kartu dompet membawa ?wallet=shared|private
-  const { wallet, at } = useLocalSearchParams<{ wallet?: WalletType; at?: string }>();
+  // Dari Laporan juga membawa ?cat=makan&month=2026-12
+  const { wallet, at, cat: catParam, month: monthParam } = useLocalSearchParams<{
+    wallet?: WalletType; at?: string; cat?: string; month?: string;
+  }>();
   const fromParam: Filter = wallet === 'shared' || wallet === 'private' ? wallet : 'all';
   const [filter, setFilter] = useState<Filter>(fromParam);
+  const [cat, setCat] = useState<CategorySlug | null>(isCategorySlug(catParam) ? catParam : null);
+  const [query, setQuery] = useState('');
+  const searchFocus = useFocusRing();
   const [lastNav, setLastNav] = useState(at);
   if (at !== lastNav) {
     setLastNav(at);
     setFilter(fromParam);
+    setCat(isCategorySlug(catParam) ? catParam : null);
+    setQuery('');
+    const m = parseMonthParam(monthParam);
+    if (m) setMonth(m);
   }
   const [view, setView] = useState<View_>('list');
   const [pickedDay, setPickedDay] = useState<number | null>(null);
@@ -41,7 +55,16 @@ export default function Transactions() {
   const extraName = (id: string) => { const w = wallets.data?.byId.get(id); return w && !w.is_main ? w.name : undefined; };
   const profiles = new Map((couple.data?.members ?? []).map((p) => [p.id, p]));
 
-  const visible = (txs.data ?? []).filter((t) => filter === 'all' || typeOf(t) === filter);
+  const inSpace = (txs.data ?? []).filter((t) => filter === 'all' || typeOf(t) === filter);
+  // Chip kategori: hanya yang ada di bulan ini, paling sering dulu
+  const catCounts = new Map<CategorySlug, number>();
+  for (const t of inSpace) if (t.category_slug !== 'transfer') catCounts.set(t.category_slug, (catCounts.get(t.category_slug) ?? 0) + 1);
+  const catChips = [...catCounts.entries()].sort((a, b) => b[1] - a[1]).map(([slug]) => slug);
+  if (cat && !catCounts.has(cat)) catChips.unshift(cat);
+  const matches = searchMatcher<Transaction>(query, (t) => extraName(t.wallet_id) ?? '');
+  const visible = inSpace.filter((t) => (!cat || t.category_slug === cat) && matches(t));
+  const narrowed = !!cat || !!query.trim();
+  const clearNarrow = () => { setCat(null); setQuery(''); };
   const totalOut = visible.filter(isSpending).reduce((s, t) => s + t.amount, 0);
   const totalIn = visible.filter(isEarning).reduce((s, t) => s + t.amount, 0);
 
@@ -58,17 +81,10 @@ export default function Transactions() {
   const groups = [...byDay.values()];
 
   const confirmDelete = (t: Transaction) => {
-    if (t.created_by !== uid) {
-      const msg = 'Hanya pencatatnya yang bisa menghapus transaksi ini.';
-      return Platform.OS === 'web' ? window.alert(msg) : Alert.alert('Tidak bisa dihapus', msg);
-    }
-    const run = () => del.mutate(t, { onSuccess: () => toastDeleted(t), onError: (e) => Alert.alert('Gagal', friendlyError(e)) });
-    const label = `${t.note || 'Transaksi'}, ${formatRupiah(t.amount)}${t.transfer_id ? ' (kedua sisi pindah saldo ikut terhapus)' : ''}`;
-    if (Platform.OS === 'web') return window.confirm(`Hapus ${label}?`) && run();
-    Alert.alert('Hapus transaksi?', label, [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Hapus', style: 'destructive', onPress: run },
-    ]);
+    if (t.created_by !== uid) return showToast('Hanya pencatatnya yang bisa menghapus transaksi ini.');
+    const label = `${t.note || 'Transaksi'}, ${formatRupiah(t.amount)}${t.transfer_id ? '. Kedua sisi pindah saldo ikut terhapus.' : ''}`;
+    confirmAction('Hapus transaksi?', label, 'Hapus',
+      () => del.mutate(t, { onSuccess: () => toastDeleted(t), onError: (e) => showToast(friendlyError(e)) }));
   };
 
   const isCurrentMonth = isSameMonth(month, new Date());
@@ -127,9 +143,43 @@ export default function Transactions() {
         ]}
       />
 
+      <View style={styles.searchRow}>
+        <Ionicons name="search" size={18} color={colors.muted as string} style={styles.searchIcon} />
+        <TextInput maxFontSizeMultiplier={1.35} value={query} onChangeText={setQuery}
+          placeholder={`Cari di ${monthName(month)}: bensin, 35rb, gopay`} placeholderTextColor={colors.muted}
+          returnKeyType="search" autoCorrect={false} accessibilityLabel="Cari transaksi"
+          {...searchFocus.props} style={[styles.search, searchFocus.ring]} />
+        {query ? (
+          <Pressable onPress={() => setQuery('')} hitSlop={8} style={styles.clear} accessibilityRole="button" accessibilityLabel="Hapus pencarian">
+            <Ionicons name="close-circle" size={18} color={colors.muted as string} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {catChips.length > 1 || cat ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+          style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg }}>
+          {catChips.map((slug) => {
+            const c = getCategory(slug);
+            const on = cat === slug;
+            return (
+              <Pressable key={slug} onPress={() => setCat(on ? null : slug)} accessibilityRole="button"
+                accessibilityState={{ selected: on }} accessibilityLabel={`Filter ${c.name}`}
+                style={[styles.catChip, on && { borderColor: colors.accent, backgroundColor: colors.selectedSoft }]}>
+                <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 14 }}>{c.emoji}</Text>
+                <Txt variant="label" color={on ? colors.selectedInk : colors.inkSoft}>{c.name}</Txt>
+                {on ? <Ionicons name="close" size={14} color={colors.selectedInk as string} /> : null}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
       <View style={styles.summary}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Txt variant="body" color={colors.inkSoft}>Total pengeluaran</Txt>
+          <Txt variant="body" color={colors.inkSoft}>
+            {cat ? `Total ${getCategory(cat).name}` : query.trim() ? 'Total hasil pencarian' : 'Total pengeluaran'}
+          </Txt>
           <Txt variant="title">{formatRupiah(totalOut)}</Txt>
           {totalIn > 0 ? (
             <Txt variant="caption" style={{ fontSize: 13 }}>Pemasukan <Txt variant="caption" style={{ fontSize: 13, color: colors.success }}>+{formatRupiah(totalIn)}</Txt></Txt>
@@ -141,7 +191,7 @@ export default function Transactions() {
               accessibilityRole="tab" accessibilityState={{ selected: view === v }}
               accessibilityLabel={v === 'list' ? 'Tampilan daftar' : 'Tampilan kalender'}>
               <Ionicons name={v === 'list' ? 'list' : 'calendar-outline'} size={18}
-                color={(view === v ? colors.onInk : colors.inkSoft) as string} />
+                color={(view === v ? colors.onAccent : colors.inkSoft) as string} />
             </Pressable>
           ))}
         </View>
@@ -149,6 +199,17 @@ export default function Transactions() {
 
       {txs.isLoading ? (
         <Txt color={colors.muted}>Memuat transaksi…</Txt>
+      ) : groups.length === 0 && narrowed ? (
+        <View style={styles.empty}>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 34 }}>🔎</Text>
+          <Txt variant="heading" style={{ textAlign: 'center' }}>
+            {query.trim() ? `Tidak ada yang cocok dengan “${query.trim()}”` : 'Tidak ada transaksi di kategori ini'}
+          </Txt>
+          <Txt variant="caption">di {monthLabel(month)}. Coba bulan lain atau hapus filter.</Txt>
+          <Pressable onPress={clearNarrow} style={styles.clearAll} accessibilityRole="button">
+            <Txt variant="label" color={colors.accent}>Hapus filter</Txt>
+          </Pressable>
+        </View>
       ) : groups.length === 0 ? (
         <View style={styles.empty}>
           <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 34 }}>🗓️</Text>
@@ -185,4 +246,16 @@ const styles = StyleSheet.create({
     paddingTop: space.lg, paddingBottom: space.xs,
   },
   empty: { alignItems: 'center', gap: space.xs, paddingVertical: space.xxxl },
+  searchRow: { justifyContent: 'center' },
+  searchIcon: { position: 'absolute', left: space.lg, zIndex: 1 },
+  search: {
+    minWidth: 0, height: 46, borderRadius: radius.pill, backgroundColor: colors.inset, paddingLeft: 44, paddingRight: 40,
+    fontFamily: fonts.medium, fontSize: 15, color: colors.ink, borderWidth: 1, borderColor: colors.border,
+  },
+  clear: { position: 'absolute', right: space.md, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  catChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: radius.pill,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+  },
+  clearAll: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.lg },
 });

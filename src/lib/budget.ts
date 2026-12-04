@@ -43,20 +43,33 @@ export type SafeToSpend = {
   remainingToday: number;
   remainingMonth: number;
   daysLeft: number;
+  /** Tagihan rutin bulan ini yang belum dibayar: disisihkan dulu sebelum jatah harian dihitung. */
+  reserved: number;
 };
+
+/** Tagihan aktif yang jatuh tempo sebelum bulan depan (termasuk yang terlambat) = belum dibayar bulan ini. */
+export function billsDueThisMonth<T extends { next_due: string }>(bills: T[], now = new Date()): T[] {
+  const next = startOfNextMonth(now);
+  const limit = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-01`;
+  return bills.filter((b) => b.next_due < limit);
+}
+
+export function unpaidBillsThisMonth(bills: { amount: number; next_due: string }[], now = new Date()): number {
+  return billsDueThisMonth(bills, now).reduce((s, b) => s + b.amount, 0);
+}
 
 /**
  * Daily Safe-to-Spend:
- *   jatah harian = max(0, budget − pengeluaran sebelum hari ini) ÷ sisa hari (termasuk hari ini)
+ *   jatah harian = max(0, budget − pengeluaran sebelum hari ini − tagihan belum dibayar) ÷ sisa hari (termasuk hari ini)
  *   sisa hari ini = jatah harian − pengeluaran hari ini
  * Jatah dikunci di awal hari supaya angkanya tidak "bergerak" tiap kali mencatat.
  */
-export function computeSafeToSpend(budget: number, monthTxs: MinimalTx[], now = new Date()): SafeToSpend {
+export function computeSafeToSpend(budget: number, monthTxs: MinimalTx[], now = new Date(), reserved = 0): SafeToSpend {
   const today = startOfDay(now);
   const spentBeforeToday = sumExpenses(monthTxs, startOfMonth(now), today);
   const spentToday = sumExpenses(monthTxs, today, new Date(today.getTime() + 86_400_000));
   const daysLeft = daysLeftIncludingToday(now);
-  const dailyAllowance = budget > 0 ? Math.floor(Math.max(0, budget - spentBeforeToday) / daysLeft) : 0;
+  const dailyAllowance = budget > 0 ? Math.floor(Math.max(0, budget - spentBeforeToday - reserved) / daysLeft) : 0;
   return {
     hasBudget: budget > 0,
     budget,
@@ -66,5 +79,6 @@ export function computeSafeToSpend(budget: number, monthTxs: MinimalTx[], now = 
     remainingToday: dailyAllowance - spentToday,
     remainingMonth: budget - spentBeforeToday - spentToday,
     daysLeft,
+    reserved,
   };
 }

@@ -15,6 +15,7 @@ import {
   changeText,
 } from '@/lib/insights';
 import { formatCompact, formatRupiah } from '@/lib/money';
+import { monthParam } from '@/lib/search';
 import { getCategory } from '@/parser/categories';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
@@ -184,6 +185,18 @@ export default function Report() {
               );
             })}
           </View>
+
+          {sel && sel.slug !== OTHER_GROUP ? (
+            <Pressable
+              onPress={() => openCategory(sel.slug, month, scope)}
+              accessibilityRole="link" hitSlop={8}
+              style={({ pressed }) => [styles.seeCat, pressed && { opacity: 0.7 }]}>
+              <Txt variant="label" color={colors.accent} style={{ fontFamily: fonts.semibold }}>
+                Lihat transaksi {groupInfo(sel.slug, groups.indexOf(sel)).name}
+              </Txt>
+              <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+            </Pressable>
+          ) : null}
         </View>
       )}
 
@@ -199,7 +212,7 @@ export default function Report() {
             </Txt>
             <View style={[styles.trendBar, {
               height: Math.max(4, (t.value / trendMax) * 110),
-              backgroundColor: t.current ? colors.accent : 'rgba(141,185,236,0.3)',
+              backgroundColor: t.current ? colors.accent : colors.scrim,
             }]} />
             <Txt variant="caption" color={t.current ? colors.ink : colors.muted}>{t.label}</Txt>
           </View>
@@ -386,6 +399,14 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
 }
 
 /** Label di sekeliling donat cukup kata pertama ("Kebutuhan Rumah" → "Kebutuhan"); nama lengkap ada di daftar. */
+/** Buka Transaksi yang sudah difilter ke kategori & bulan ini. `at` memaksa filter diterapkan ulang. */
+function openCategory(cat: string, month: Date, scope: Scope) {
+  router.navigate({
+    pathname: '/transactions',
+    params: { cat, month: monthParam(month), wallet: scope === 'all' ? undefined : scope, at: String(Date.now()) },
+  });
+}
+
 const shortName = (slug: string, name: string) => (slug === OTHER_GROUP ? 'Lainnya' : name.split(/[\s&]+/)[0]);
 
 /** Warna irisan donat: palet kategorikal tervalidasi untuk latar gelap (aman buta warna), urutan tetap. */
@@ -401,6 +422,7 @@ const styles = StyleSheet.create({
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10, paddingHorizontal: space.sm, borderRadius: radius.md },
   swatch: { width: 12, height: 12, borderRadius: 4 },
   monthRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
+  seeCat: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 44, marginTop: space.xs },
   arrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   changeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stats: { flexDirection: 'row', gap: space.sm },
@@ -422,7 +444,7 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 4 },
   ai: {
     gap: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: 'rgba(141,185,236,0.3)',
+    borderWidth: 1, borderColor: colors.scrim,
   },
   aiHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
   aiBtn: { height: 50, borderRadius: radius.pill, backgroundColor: colors.primary, borderWidth: 1.5, borderColor: colors.primaryEdge, alignItems: 'center', justifyContent: 'center' },

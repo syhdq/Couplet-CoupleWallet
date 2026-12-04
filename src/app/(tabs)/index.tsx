@@ -11,14 +11,16 @@ import { PrivacyIntro } from '@/components/PrivacyIntro';
 import { setActiveWallet } from '@/features/activeWallet';
 import { cardLabel, WalletStack, type StackCard } from '@/components/WalletStack';
 import {
-  spaceOf, useBills, useCouple, useMonthTransactions, usePayBill, useProfile, useWalletBalances, useWallets, walletLabel,
+  spaceOf, toastBillPaid, useBills, useCouple, useMonthTransactions, usePayBill, useProfile, useWalletBalances, useWallets,
+  walletLabel,
 } from '@/features/data';
-import { confirmAction, notify } from '@/features/dialogs';
+import { confirmAction } from '@/features/dialogs';
 import { friendlyError } from '@/features/errors';
 import { useUserId } from '@/features/session';
+import { showToast } from '@/features/toast';
 import type { Bill, Profile, WalletType } from '@/features/types';
 import { daysUntil, dueLabel } from '@/lib/bills';
-import { computeSafeToSpend, sumExpenses } from '@/lib/budget';
+import { computeSafeToSpend, sumExpenses, unpaidBillsThisMonth } from '@/lib/budget';
 import { longDateLabel } from '@/lib/dates';
 import { formatCompact, formatRupiah } from '@/lib/money';
 import { getProvider } from '@/lib/providers';
@@ -64,8 +66,10 @@ export default function Home() {
   const nextBill = [...spaceBills].sort((a, b) => a.next_due.localeCompare(b.next_due))[0];
   const activeTxs = activeExtra ? all.filter((t) => t.wallet_id === activeExtra.id) : active === 'shared' ? sharedTxs : privTxs;
 
-  const sharedSafe = computeSafeToSpend(shared?.monthly_budget ?? 0, sharedTxs, now);
-  const privSafe = computeSafeToSpend(priv?.monthly_budget ?? 0, privTxs, now);
+  // Tagihan bulan ini yang belum dibayar disisihkan dulu, supaya "aman dipakai" tidak terlalu optimis
+  const billsOf = (s: WalletType) => (bills.data ?? []).filter((b) => spaceOf(wallets.data, b.wallet_id) === s);
+  const sharedSafe = computeSafeToSpend(shared?.monthly_budget ?? 0, sharedTxs, now, unpaidBillsThisMonth(billsOf('shared'), now));
+  const privSafe = computeSafeToSpend(priv?.monthly_budget ?? 0, privTxs, now, unpaidBillsThisMonth(billsOf('private'), now));
   const mine = sumExpenses(sharedTxs.filter((t) => t.created_by === uid));
   const theirs = sharedSafe.spentThisMonth - mine;
   const me = profile.data;
@@ -102,7 +106,10 @@ export default function Home() {
     const w = wallets.data?.byId.get(b.wallet_id);
     const from = !w ? '' : w.is_main ? walletLabel(w.type) : w.name;
     confirmAction('Bayar tagihan?', `${b.name}, ${formatRupiah(b.amount)}${from ? ` dari ${from}` : ''}. Tercatat sebagai pengeluaran.`,
-      'Bayar', () => pay.mutate({ id: b.id, amount: b.amount }, { onError: (e) => notify('Gagal membayar', friendlyError(e)) }), false);
+      'Bayar', () => pay.mutate({ id: b.id, amount: b.amount }, {
+        onSuccess: (txId) => toastBillPaid(b, b.amount, txId, from),
+        onError: (e) => showToast(`Gagal membayar: ${friendlyError(e)}`),
+      }), false);
   };
 
   const cards: StackCard[] = [
@@ -136,7 +143,13 @@ export default function Home() {
         cards={cards}
         activeKey={activeCard.key}
         onChange={setActiveKey}
-        onPressFront={(key) => (key === 'shared' || key === 'private' ? openHistory(key) : openWallet(key))}
+        onPressFront={(key) => {
+          // Dompet utama → rincian jatah aman + riwayat; dompet lain → detail dompet
+          const main = key === 'shared' ? shared : key === 'private' ? priv : null;
+          if (main) openWallet(main.id);
+          else if (key === 'shared' || key === 'private') openHistory(key);
+          else openWallet(key);
+        }}
       />
 
       {/* Penanda kartu aktif (titik bisa diketuk) + tambah dompet */}
@@ -199,7 +212,7 @@ export default function Home() {
             <Pressable onPress={() => payNow(b)} disabled={pay.isPending} accessibilityRole="button"
               accessibilityLabel={`Bayar ${b.name} ${formatRupiah(b.amount)}`}
               style={({ pressed }) => [styles.payBtn, pressed && { opacity: 0.7 }]}>
-              <Txt variant="label" color={colors.onInk} style={{ fontFamily: fonts.bold }}>Bayar</Txt>
+              <Txt variant="label" color={colors.onInverse} style={{ fontFamily: fonts.bold }}>Bayar</Txt>
             </Pressable>
           </View>
         ))}

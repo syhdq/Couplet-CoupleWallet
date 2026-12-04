@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -30,6 +30,7 @@ type Draft = {
 };
 
 const SUGGESTIONS = ['kopi kenangan 35rb', 'beli galon 22rb', 'makan siang 30rb', 'bensin 50rb', 'gajian 8jt'];
+const INCOME_SUGGESTIONS = ['gajian 8jt', 'bonus 2jt', 'jualan online 350rb', 'transfer dari ibu 500rb'];
 const haptic = (kind: 'success' | 'light') => {
   if (Platform.OS === 'web') return;
   if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -37,6 +38,9 @@ const haptic = (kind: 'success' | 'light') => {
 };
 
 export default function QuickAdd() {
+  // Dibuka dari aksi cepat di kartu dompet: dompet & jenis sudah terpilih
+  const params = useLocalSearchParams<{ wallet?: WalletType; kind?: 'income' }>();
+  const incomeMode = params.kind === 'income';
   const profile = useProfile();
   const wallets = useWallets();
   const add = useAddTransaction();
@@ -53,6 +57,10 @@ export default function QuickAdd() {
     const raw = value.trim();
     if (!raw) return;
     const parsed = parseQuickInput(raw);
+    if (incomeMode && parsed.kind === 'expense') {
+      parsed.kind = 'income';
+      parsed.categorySlug = 'pemasukan';
+    }
     const id = String(++seq.current);
     const needsAi = parsed.confidence === 'low' && /[a-z]/i.test(raw);
     setDrafts((ds) => [...ds, { id, raw, parsed, aiLoading: needsAi, touched: false, saving: null, saved: null, error: null }]);
@@ -94,13 +102,14 @@ export default function QuickAdd() {
     del.mutate(d.saved.txId, { onSuccess: () => patch(d.id, { saved: null }) });
   };
 
-  const defaultWallet: WalletType = profile.data?.default_wallet ?? 'shared';
+  const defaultWallet: WalletType =
+    params.wallet === 'shared' || params.wallet === 'private' ? params.wallet : profile.data?.default_wallet ?? 'shared';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <View>
-          <Txt variant="title">Catat</Txt>
+          <Txt variant="title">{incomeMode ? 'Catat pemasukan' : 'Catat'}</Txt>
           <Txt variant="caption">Ketik seperti chat, simpan dengan satu ketukan.</Txt>
         </View>
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.close} accessibilityLabel="Tutup">
@@ -114,10 +123,16 @@ export default function QuickAdd() {
           contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1, justifyContent: 'flex-end' }}
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
-          <BotBubble>
-            Habis beli apa? Tulis saja, misalnya <Text style={{ fontFamily: fonts.bold }}>“kopi kenangan 35rb”</Text> atau{' '}
-            <Text style={{ fontFamily: fonts.bold }}>“beli galon 22rb pribadi”</Text>.
-          </BotBubble>
+          {incomeMode ? (
+            <BotBubble>
+              Dapat pemasukan dari mana? Tulis saja, misalnya <Text style={{ fontFamily: fonts.bold }}>“gajian 8jt”</Text>.
+            </BotBubble>
+          ) : (
+            <BotBubble>
+              Habis beli apa? Tulis saja, misalnya <Text style={{ fontFamily: fonts.bold }}>“kopi kenangan 35rb”</Text> atau{' '}
+              <Text style={{ fontFamily: fonts.bold }}>“beli galon 22rb pribadi”</Text>.
+            </BotBubble>
+          )}
           {drafts.map((d) => (
             <View key={d.id} style={{ gap: space.sm }}>
               <View style={styles.userBubble}>
@@ -137,7 +152,7 @@ export default function QuickAdd() {
         {drafts.length === 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always"
             contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm }}>
-            {SUGGESTIONS.map((s) => (
+            {(incomeMode ? INCOME_SUGGESTIONS : SUGGESTIONS).map((s) => (
               <Pressable key={s} onPress={() => submit(s)} style={styles.suggestion}>
                 <Txt variant="label">{s}</Txt>
               </Pressable>

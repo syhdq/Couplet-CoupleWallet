@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -17,7 +18,15 @@ type Filter = 'all' | WalletType;
 export default function Transactions() {
   const uid = useUserId();
   const [month, setMonth] = useState(() => addMonths(new Date(), 0));
-  const [filter, setFilter] = useState<Filter>('all');
+  // "Riwayat"/"Lihat semua" dari kartu dompet membawa ?wallet=shared|private
+  const { wallet, at } = useLocalSearchParams<{ wallet?: WalletType; at?: string }>();
+  const fromParam: Filter = wallet === 'shared' || wallet === 'private' ? wallet : 'all';
+  const [filter, setFilter] = useState<Filter>(fromParam);
+  const [lastNav, setLastNav] = useState(at);
+  if (at !== lastNav) {
+    setLastNav(at);
+    setFilter(fromParam);
+  }
   const wallets = useWallets();
   const couple = useCouple();
   const txs = useMonthTransactions(month);

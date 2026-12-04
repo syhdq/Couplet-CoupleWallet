@@ -1,17 +1,26 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { InviteCard } from '@/components/InviteCard';
 import { TxRow } from '@/components/TxRow';
 import { Avatar, Divider, Screen, SectionTitle, Txt } from '@/components/ui';
+import { WalletStack } from '@/components/WalletStack';
 import { useCouple, useMonthTransactions, useProfile, useWallets } from '@/features/data';
 import { useUserId } from '@/features/session';
-import type { Profile, Transaction, Wallet, WalletType } from '@/features/types';
+import type { Profile, Wallet, WalletType } from '@/features/types';
 import { computeSafeToSpend, sumExpenses } from '@/lib/budget';
 import { longDateLabel } from '@/lib/dates';
-import { formatCompact, formatRupiah } from '@/lib/money';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { formatCompact } from '@/lib/money';
+import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
+
+/** Buka tab Transaksi dengan filter dompet; `at` memastikan filter diterapkan ulang tiap kali. */
+const openHistory = (wallet: WalletType) =>
+  router.navigate({ pathname: '/transactions', params: { wallet, at: String(Date.now()) } });
+
+type Action = { key: string; label: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void };
 
 export default function Home() {
   const uid = useUserId();
@@ -20,6 +29,7 @@ export default function Home() {
   const wallets = useWallets();
   const now = new Date();
   const txs = useMonthTransactions(now);
+  const [active, setActive] = useState<WalletType>(() => profile.data?.default_wallet ?? 'shared');
 
   const shared = wallets.data?.shared ?? null;
   const priv = wallets.data?.private ?? null;
@@ -27,6 +37,7 @@ export default function Home() {
   const byWallet = (w: Wallet | null) => (w ? all.filter((t) => t.wallet_id === w.id) : []);
   const sharedTxs = byWallet(shared);
   const privTxs = byWallet(priv);
+  const activeTxs = active === 'shared' ? sharedTxs : privTxs;
 
   const sharedSafe = computeSafeToSpend(shared?.monthly_budget ?? 0, sharedTxs, now);
   const privSafe = computeSafeToSpend(priv?.monthly_budget ?? 0, privTxs, now);
@@ -35,12 +46,17 @@ export default function Home() {
   const me = profile.data;
   const partner = couple.data?.partner ?? null;
   const profilesById = new Map((couple.data?.members ?? []).map((p) => [p.id, p]));
-  const walletTypeOf = (t: Transaction): WalletType => (t.wallet_id === shared?.id ? 'shared' : 'private');
-  const over = sharedSafe.hasBudget && sharedSafe.remainingToday < 0;
+  const wc = walletColor(active);
+
+  const actions: Action[] = [
+    { key: 'add', label: 'Catat', icon: 'add', onPress: () => router.push({ pathname: '/quick-add', params: { wallet: active } }) },
+    { key: 'income', label: 'Pemasukan', icon: 'arrow-down', onPress: () => router.push({ pathname: '/quick-add', params: { wallet: active, kind: 'income' } }) },
+    { key: 'history', label: 'Riwayat', icon: 'receipt-outline', onPress: () => openHistory(active) },
+    { key: 'budget', label: 'Budget', icon: 'pie-chart-outline', onPress: () => router.push('/settings') },
+  ];
 
   return (
     <Screen withDock>
-      {/* Sapaan + pasangan */}
       <View style={styles.header}>
         <View style={{ flex: 1, gap: 2 }}>
           <Txt variant="caption">{longDateLabel(now)}</Txt>
@@ -54,105 +70,98 @@ export default function Home() {
         </Pressable>
       </View>
 
-      {/* Komposer cepat: satu ketukan ke Quick Chat */}
-      <Pressable
-        onPress={() => router.push('/quick-add')}
-        accessibilityRole="button"
-        accessibilityLabel="Catat pengeluaran"
-        style={({ pressed }) => [styles.composer, pressed && { transform: [{ scale: 0.99 }] }]}>
-        <Txt color={colors.muted} style={{ flex: 1 }} numberOfLines={1}>Ketik pengeluaran, misalnya “kopi 35rb”</Txt>
-        <View style={styles.composerSend}>
-          <Ionicons name="arrow-up" size={20} color={colors.onInk as string} />
-        </View>
-      </Pressable>
+      <WalletStack
+        active={active}
+        onChange={setActive}
+        onPressFront={(w) => openHistory(w)}
+        cards={{
+          shared: { type: 'shared', safe: sharedSafe, members: [me, partner] },
+          private: { type: 'private', safe: privSafe, members: [me] },
+        }}
+      />
 
-      {couple.data && !partner ? <InviteCard couple={couple.data} /> : null}
-
-      {/* Hero: jatah aman hari ini, dompet bersama */}
-      <View style={styles.hero}>
-        {sharedSafe.hasBudget ? (
-          <>
-            <Txt variant="body" color={colors.inkSoft}>
-              {over ? 'Hari ini sudah lewat jatah' : 'Masih aman dipakai berdua hari ini'}
-            </Txt>
-            <Txt variant="hero" color={over ? colors.danger : colors.ink} adjustsFontSizeToFit numberOfLines={1}>
-              {formatRupiah(Math.abs(sharedSafe.remainingToday))}
-            </Txt>
-            <Txt variant="caption" style={{ fontSize: 13.5 }}>
-              Jatah harian {formatRupiah(sharedSafe.dailyAllowance)}, tersisa {sharedSafe.daysLeft} hari bulan ini.
-            </Txt>
-          </>
-        ) : (
-          <>
-            <Txt variant="body" color={colors.inkSoft}>Pengeluaran berdua bulan ini</Txt>
-            <Txt variant="hero" adjustsFontSizeToFit numberOfLines={1}>{formatRupiah(sharedSafe.spentThisMonth)}</Txt>
-          </>
-        )}
-
-        <SplitBar mine={mine} theirs={theirs} budget={sharedSafe.budget} />
-
-        <View style={styles.legend}>
-          <Legend profile={me} label="Kamu" amount={mine} color={colors.ink} />
-          {partner ? <Legend profile={partner} label={partner.display_name} amount={theirs} color={colors.shared} /> : null}
-          <View style={{ flex: 1 }} />
-          {sharedSafe.hasBudget ? (
-            <Txt variant="caption">Sisa {formatCompact(Math.max(0, sharedSafe.remainingMonth))} dari {formatCompact(sharedSafe.budget)}</Txt>
-          ) : (
-            <Pressable onPress={() => router.push('/settings')} hitSlop={8}>
-              <Txt variant="label" color={colors.sharedDeep}>Atur budget</Txt>
+      {/* Penanda dompet aktif; bisa diketuk juga */}
+      <View style={styles.switcher}>
+        {(['shared', 'private'] as const).map((w) => {
+          const on = w === active;
+          const c = walletColor(w);
+          return (
+            <Pressable key={w} onPress={() => setActive(w)} hitSlop={8} accessibilityRole="tab" accessibilityState={{ selected: on }}
+              style={[styles.switchItem, on && { backgroundColor: c.bg }]}>
+              <View style={[styles.switchDot, { backgroundColor: on ? c.fg : colors.border }]} />
+              <Txt variant="label" color={on ? c.deep : colors.muted}>{w === 'shared' ? 'Bersama' : 'Pribadi'}</Txt>
             </Pressable>
-          )}
-        </View>
+          );
+        })}
+        <View style={{ flex: 1 }} />
+        <Txt variant="caption">Geser kartu untuk ganti</Txt>
       </View>
 
-      {/* Dua kantong */}
-      <View style={styles.pockets}>
-        <Pressable onPress={() => router.push('/transactions')} style={[styles.pocket, { backgroundColor: colors.sharedSoft }]}>
-          <Text style={styles.pocketEmoji}>💑</Text>
-          <Txt variant="label" color={colors.sharedDeep}>Bersama</Txt>
-          <Txt variant="subtitle" numberOfLines={1} adjustsFontSizeToFit>{formatRupiah(sharedSafe.spentThisMonth)}</Txt>
-          <Txt variant="caption">terpakai bulan ini</Txt>
-        </Pressable>
-        <Pressable onPress={() => router.push('/transactions')} style={[styles.pocket, { backgroundColor: colors.privateSoft }]}>
-          <Text style={styles.pocketEmoji}>🔒</Text>
-          <Txt variant="label" color={colors.privateDeep}>Pribadi</Txt>
-          <Txt variant="subtitle" numberOfLines={1} adjustsFontSizeToFit>{formatRupiah(privSafe.spentThisMonth)}</Txt>
-          <Txt variant="caption">
-            {privSafe.hasBudget ? `jatah hari ini ${formatCompact(Math.max(0, privSafe.remainingToday))}` : 'cuma kamu yang lihat'}
-          </Txt>
-        </Pressable>
-      </View>
-
-      {/* Terbaru */}
-      <SectionTitle
-        right={all.length ? (
-          <Pressable onPress={() => router.push('/transactions')} hitSlop={10}>
-            <Txt variant="label" color={colors.sharedDeep}>Lihat semua</Txt>
+      {/* Aksi cepat, berlaku untuk dompet yang sedang di depan */}
+      <View style={styles.actions}>
+        {actions.map((a) => (
+          <Pressable key={a.key} onPress={a.onPress} style={styles.action} accessibilityRole="button"
+            accessibilityLabel={`${a.label}, ${active === 'shared' ? 'dompet bersama' : 'dompet pribadi'}`}>
+            {({ pressed }) => (
+              <>
+                <View style={[styles.actionIcon, pressed && { backgroundColor: wc.bg, borderColor: wc.fg }]}>
+                  <Ionicons name={a.icon} size={22} color={wc.fg as string} />
+                </View>
+                <Txt variant="caption" color={colors.inkSoft} style={{ fontFamily: fonts.semibold }}>{a.label}</Txt>
+              </>
+            )}
           </Pressable>
-        ) : null}>
-        Terbaru
-      </SectionTitle>
-      {all.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={{ fontSize: 34 }}>🌱</Text>
-          <Txt variant="heading">Belum ada catatan bulan ini</Txt>
-          <Txt variant="caption" style={{ textAlign: 'center' }}>Ketuk Catat di bawah, lalu ketik seperti chat.</Txt>
-        </View>
-      ) : (
-        <View>
-          {all.slice(0, 6).map((t, i) => (
-            <View key={t.id}>
-              {i > 0 ? <Divider inset={60} /> : null}
-              <TxRow tx={t} walletType={walletTypeOf(t)} author={profilesById.get(t.created_by)} isMine={t.created_by === uid} />
-            </View>
-          ))}
-        </View>
-      )}
+        ))}
+      </View>
+
+      <Animated.View key={active} entering={FadeIn.duration(220)} style={{ gap: space.lg }}>
+        {active === 'shared' ? (
+          <>
+            {couple.data && !partner ? <InviteCard couple={couple.data} /> : null}
+            {sharedSafe.spentThisMonth > 0 ? (
+              <View style={{ gap: space.sm }}>
+                <SplitBar mine={mine} theirs={theirs} budget={sharedSafe.budget} />
+                <View style={styles.legend}>
+                  <Legend profile={me} label="Kamu" amount={mine} color={colors.ink} />
+                  {partner ? <Legend profile={partner} label={partner.display_name} amount={theirs} color={colors.shared} /> : null}
+                </View>
+              </View>
+            ) : null}
+          </>
+        ) : null}
+
+        <SectionTitle
+          right={activeTxs.length ? (
+            <Pressable onPress={() => openHistory(active)} hitSlop={10}>
+              <Txt variant="label" color={wc.deep}>Lihat semua</Txt>
+            </Pressable>
+          ) : null}>
+          Terbaru
+        </SectionTitle>
+        {activeTxs.length === 0 ? (
+          <View style={styles.empty}>
+            <Text style={{ fontSize: 34 }}>{active === 'shared' ? '🌱' : '🔒'}</Text>
+            <Txt variant="heading">Belum ada catatan bulan ini</Txt>
+            <Txt variant="caption" style={{ textAlign: 'center' }}>
+              {active === 'shared' ? 'Catatan di sini terlihat oleh kalian berdua.' : 'Catatan di sini hanya terlihat olehmu.'}
+            </Txt>
+          </View>
+        ) : (
+          <View>
+            {activeTxs.slice(0, 6).map((t, i) => (
+              <View key={t.id}>
+                {i > 0 ? <Divider inset={60} /> : null}
+                <TxRow tx={t} walletType={active} author={profilesById.get(t.created_by)} isMine={t.created_by === uid} />
+              </View>
+            ))}
+          </View>
+        )}
+      </Animated.View>
     </Screen>
   );
 }
 
-/** Elemen khas Couplet: satu batang, siapa pakai berapa dari budget berdua. */
+/** Satu batang: siapa memakai berapa dari budget berdua. */
 function SplitBar({ mine, theirs, budget }: { mine: number; theirs: number; budget: number }) {
   const total = Math.max(budget, mine + theirs, 1);
   const seg = (v: number) => (v > 0 ? Math.max(v / total, 0.02) : 0);
@@ -177,24 +186,20 @@ function Legend({ profile, label, amount, color }: { profile?: Profile | null; l
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   pair: { flexDirection: 'row' },
-  composer: {
-    flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface,
-    borderRadius: radius.pill, paddingLeft: space.xl, paddingRight: 6, height: 58,
+  switcher: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: -space.xs },
+  switchItem: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 12, borderRadius: radius.pill,
+  },
+  switchDot: { width: 7, height: 7, borderRadius: 4 },
+  actions: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.xs },
+  action: { alignItems: 'center', gap: 6, width: 72 },
+  actionIcon: {
+    width: 54, height: 54, borderRadius: 27, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: colors.border,
   },
-  composerSend: {
-    width: 46, height: 46, borderRadius: 23, backgroundColor: colors.shared, alignItems: 'center', justifyContent: 'center',
-  },
-  hero: { gap: space.sm, paddingTop: space.md },
-  bar: {
-    flexDirection: 'row', height: 16, borderRadius: radius.pill, backgroundColor: colors.track,
-    overflow: 'hidden', gap: 3, marginTop: space.md,
-  },
+  bar: { flexDirection: 'row', height: 12, borderRadius: radius.pill, backgroundColor: colors.track, overflow: 'hidden', gap: 3 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: space.lg, flexWrap: 'wrap' },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
-  pockets: { flexDirection: 'row', gap: space.md, marginTop: space.sm },
-  pocket: { flex: 1, borderRadius: radius.lg, padding: space.lg, gap: 2 },
-  pocketEmoji: { fontSize: 24, marginBottom: space.sm },
   empty: { alignItems: 'center', gap: space.xs, paddingVertical: space.xxl },
 });

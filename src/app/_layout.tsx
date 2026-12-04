@@ -1,6 +1,7 @@
 import { DMSerifDisplay_400Regular } from '@expo-google-fonts/dm-serif-display';
 import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, useFonts } from '@expo-google-fonts/figtree';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -24,12 +25,14 @@ export default function RootLayout() {
   });
 
   return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
         <StatusBar style="light" />
         {isSupabaseConfigured ? <RootNavigator fontsLoaded={fontsLoaded} /> : <ConfigMissing fontsLoaded={fontsLoaded} />}
       </SessionProvider>
     </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
 

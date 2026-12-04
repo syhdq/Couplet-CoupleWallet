@@ -45,7 +45,7 @@ export type VoiceItem = {
 export type VoiceResult = { transcript: string; intent: 'record' | 'question'; items: VoiceItem[] };
 
 export class VoiceError extends Error {
-  constructor(public code: 'permission_denied' | 'too_short' | 'failed' | 'rate_limited' | 'ai_not_configured' | 'not_understood') {
+  constructor(public code: 'permission_denied' | 'too_short' | 'failed' | 'rate_limited' | 'ai_not_configured' | 'not_understood' | 'ai_busy') {
     super(code);
   }
 }
@@ -56,6 +56,7 @@ export const voiceErrorMessage = (e: unknown) => ({
   rate_limited: 'Batas AI hari ini sudah tercapai. Ketik manual dulu, ya.',
   ai_not_configured: 'Catat suara belum aktif: function voice-expense belum di-deploy atau kunci Gemini belum dipasang.',
   not_understood: 'Suaranya belum tertangkap. Coba ulangi lebih dekat ke mikrofon.',
+  ai_busy: 'AI sedang sibuk atau lambat. Coba rekam lagi sebentar lagi, atau ketik manual.',
   failed: 'Rekaman belum bisa diproses. Cek koneksi lalu coba lagi.',
 }[e instanceof VoiceError ? e.code : 'failed']);
 
@@ -85,13 +86,14 @@ export async function transcribeVoice(uri: string, walletNames: string[]): Promi
 
   const result = await Promise.race([
     supabase.functions.invoke('voice-expense', { body: { audio, mimeType: voiceMime(), wallets: walletNames } }),
-    new Promise<null>((r) => setTimeout(() => r(null), 35000)),
+    new Promise<null>((r) => setTimeout(() => r(null), 42000)),
   ]);
-  if (!result) throw new VoiceError('failed');
+  if (!result) throw new VoiceError('ai_busy');
   if (result.error) {
     const status = (result.error as { context?: { status?: number } }).context?.status;
     if (status === 429) throw new VoiceError('rate_limited');
     if (status === 503 || status === 404) throw new VoiceError('ai_not_configured');
+    if (status === 502 || status === 504 || status === 546) throw new VoiceError('ai_busy');
     throw new VoiceError('failed');
   }
   const d = (result.data ?? {}) as Partial<VoiceResult>;

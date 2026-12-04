@@ -4,7 +4,7 @@
 // Deploy:   supabase functions deploy scan-receipt
 // Secrets:  sama dengan parse-expense (GEMINI_API_KEY, opsional GEMINI_MODEL)
 import {
-  aiErrorResponse, authorize, callGemini, CATEGORIES, CATEGORY_GUIDE, isCategory, json, preflight,
+  aiErrorResponse, authorize, callGemini, CATEGORIES, CATEGORY_GUIDE, HEAVY_MODELS, isCategory, json, preflight,
 } from '../_shared/ai.ts';
 
 const MAX_BASE64 = 2_500_000; // ±1,8 MB gambar; aplikasi mengecilkan foto ke lebar 1280 px
@@ -74,7 +74,8 @@ Deno.serve(async (req) => {
       system: SYSTEM_PROMPT,
       parts: [{ inlineData: { mimeType, data: image } }, { text: 'Baca struk ini.' }],
       schema: RESPONSE_SCHEMA,
-      timeoutMs: 20000,
+      models: HEAVY_MODELS(),
+      timeoutMs: 30000,
     });
     const total = Number.isFinite(out.total) && out.total > 0 ? Math.round(out.total) : null;
     return json({

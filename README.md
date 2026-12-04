@@ -55,6 +55,7 @@ npx supabase functions deploy voice-expense
 npx supabase secrets set GEMINI_API_KEY=isi_key_kamu_di_sini
 ```
 Opsional ganti model: `npx supabase secrets set GEMINI_MODEL=gemini-3.8-flash`
+Scan struk & catat suara memakai model cepat dulu (`gemini-3.5-flash-lite`), lalu `GEMINI_MODEL` sebagai cadangan. Ganti yang cepat dengan `GEMINI_FAST_MODEL`.
 
 > Tanpa langkah c pun app tetap jalan: parser lokal menangani kalimat umum ("kopi 35rb", "galon 22rb"), AI hanya dipanggil untuk kalimat yang ambigu. Scan struk butuh `scan-receipt` + `GEMINI_API_KEY`; foto struk hanya dikirim ke Gemini untuk dibaca, tidak disimpan.
 > Asisten (`ask-couplet`) hanya menerima ringkasan angka yang dihitung di HP dari data yang boleh dilihat penggunanya, bukan isi database.

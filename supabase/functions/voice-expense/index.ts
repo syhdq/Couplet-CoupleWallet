@@ -4,7 +4,7 @@
 // Deploy:   supabase functions deploy voice-expense
 // Secrets:  sama dengan parse-expense (GEMINI_API_KEY, opsional GEMINI_MODEL)
 import {
-  aiErrorResponse, authorize, callGemini, CATEGORIES, CATEGORY_GUIDE, isCategory, json, preflight,
+  aiErrorResponse, authorize, callGemini, CATEGORIES, CATEGORY_GUIDE, HEAVY_MODELS, isCategory, json, preflight,
 } from '../_shared/ai.ts';
 
 const MAX_BASE64 = 2_000_000; // ±1,5 MB audio ≈ 30 detik WAV 16 kHz mono
@@ -88,7 +88,8 @@ Deno.serve(async (req) => {
       system: systemPrompt(wallets),
       parts: [{ inlineData: { mimeType, data: audio } }, { text: 'Proses rekaman ini.' }],
       schema: RESPONSE_SCHEMA,
-      timeoutMs: 25000,
+      models: HEAVY_MODELS(),
+      timeoutMs: 30000,
     });
     // Validasi output AI — jangan pernah percaya mentah-mentah
     const transcript = typeof out.transcript === 'string' ? out.transcript.trim().slice(0, 300) : '';

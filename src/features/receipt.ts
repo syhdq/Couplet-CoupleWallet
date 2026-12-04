@@ -16,7 +16,7 @@ export type ReceiptResult = {
 };
 
 export class ReceiptError extends Error {
-  constructor(public code: 'permission_denied' | 'scan_failed' | 'rate_limited' | 'ai_not_configured') {
+  constructor(public code: 'permission_denied' | 'scan_failed' | 'rate_limited' | 'ai_not_configured' | 'ai_busy') {
     super(code);
   }
 }
@@ -47,13 +47,14 @@ export async function scanReceipt(photo: { uri: string; width: number }): Promis
 
   const result = await Promise.race([
     supabase.functions.invoke('scan-receipt', { body: { image: img.base64, mimeType: 'image/jpeg' } }),
-    new Promise<null>((r) => setTimeout(() => r(null), 30000)),
+    new Promise<null>((r) => setTimeout(() => r(null), 42000)),
   ]);
-  if (!result) throw new ReceiptError('scan_failed');
+  if (!result) throw new ReceiptError('ai_busy');
   if (result.error) {
     const status = (result.error as { context?: { status?: number } }).context?.status;
     if (status === 429) throw new ReceiptError('rate_limited');
     if (status === 503) throw new ReceiptError('ai_not_configured');
+    if (status === 502 || status === 504 || status === 546) throw new ReceiptError('ai_busy');
     throw new ReceiptError('scan_failed');
   }
   const d = (result.data ?? {}) as Partial<ReceiptResult>;
@@ -72,6 +73,7 @@ export const receiptErrorMessage = (e: unknown) => {
     permission_denied: 'Izin kamera ditolak. Aktifkan di Pengaturan HP, atau pilih foto dari galeri.',
     rate_limited: 'Batas scan hari ini sudah tercapai. Isi nominalnya manual dulu, ya.',
     ai_not_configured: 'Scan struk belum aktif: kunci Gemini belum dipasang di Supabase.',
+    ai_busy: 'AI sedang sibuk atau lambat. Coba scan lagi sebentar lagi, atau isi nominalnya manual.',
     scan_failed: 'Struk belum terbaca. Isi nominalnya manual atau coba foto ulang yang lebih terang.',
   }[code];
 };

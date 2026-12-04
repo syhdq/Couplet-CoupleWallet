@@ -4,7 +4,7 @@
 // Deploy:   supabase functions deploy parse-expense
 // Secrets:  supabase secrets set GEMINI_API_KEY=... [GEMINI_MODEL=gemini-3.8-flash]
 import {
-  aiErrorResponse, authorize, callGemini, CATEGORIES, CATEGORY_GUIDE, isCategory, json, preflight,
+  aiErrorResponse, authorize, callGemini, CATEGORIES, CATEGORY_GUIDE, HEAVY_MODELS, isCategory, json, preflight,
 } from '../_shared/ai.ts';
 
 const MAX_INPUT = 300;
@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
 
   try {
     const out = await callGemini<Out>({
-      system: SYSTEM_PROMPT, parts: [{ text }], schema: RESPONSE_SCHEMA, timeoutMs: 8000,
+      system: SYSTEM_PROMPT, parts: [{ text }], schema: RESPONSE_SCHEMA, timeoutMs: 8000, models: HEAVY_MODELS(),
     });
     // Validasi output AI — jangan pernah percaya mentah-mentah
     const amount = Number.isFinite(out.amount) && out.amount > 0 ? Math.round(out.amount) : null;

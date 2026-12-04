@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { usePanGesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  interpolate, Extrapolation, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming,
+  interpolate, interpolateColor, Extrapolation, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -14,12 +14,13 @@ import type { Profile, WalletType } from '@/features/types';
 import type { SafeToSpend } from '@/lib/budget';
 import { formatCompact, formatRupiah } from '@/lib/money';
 import type { ProviderInfo } from '@/lib/providers';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { fonts, space } from '@/theme/tokens';
 
 export const CARD_HEIGHT = 172;
-/** Seberapa banyak tiap kartu belakang mengintip di atas kartu depan (1 lapis vs 2 lapis). */
-const STEP_ONE = 44;
-const STEP_TWO = 34;
+/** Seberapa banyak tiap kartu belakang mengintip di atas kartu depan, menurut jumlah lapis. */
+const STEPS = [0, 46, 38, 32];
+const MAX_LAYERS = 3;
+const CARD_RADIUS = 44;
 const SWIPE_DISTANCE = 70;
 const SWIPE_VELOCITY = 600;
 const SPRING = { damping: 18, stiffness: 190, mass: 0.9 };
@@ -29,19 +30,16 @@ export type StackCard =
   | { key: string; kind: 'main'; type: WalletType; safe: SafeToSpend; members: (Profile | null | undefined)[] }
   | { key: string; kind: 'extra'; type: WalletType; name: string; emoji: string; provider: ProviderInfo; balance: number };
 
-const METAL: Record<WalletType, [string, string, string]> = {
-  shared: ['#EBCF8A', '#D4AF61', '#A9843A'],
-  private: ['#E2E7EE', '#BCC5D1', '#8E99A8'],
-};
-
-/** Campur dua warna hex; t = 0 → a, t = 1 → b. */
-function mix(a: string, b: string, t: number) {
-  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const [x, y] = [p(a), p(b)];
-  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
-}
-/** Dompet tambahan: kartu gelap berwarna khas penyedianya, supaya beda jelas dari kartu logam utama. */
-const tinted = (c: string): [string, string, string] => [mix(c, '#1A1815', 0.42), mix(c, '#1A1815', 0.62), mix(c, '#100F0D', 0.8)];
+/**
+ * Palet tumpukan "harbor": kartu depan paling terang, tiap lapis di belakangnya makin gelap.
+ * Warna mengikuti posisi di tumpukan, bukan dompetnya; identitas dompet ada di nama & emojinya.
+ */
+const DEPTH_FILL = ['#CCD0CF', '#9BA8AB', '#4A5C6A', '#253745', '#11212D'];
+const DEPTH_STOPS = DEPTH_FILL.map((_, i) => i);
+/** Teks nama di strip yang mengintip: gelap di kartu terang, terang di kartu gelap. */
+const NAME_INK = ['#06141B', '#06141B', '#E3E7E6', '#CCD0CF', '#9BA8AB'];
+const INK = '#06141B';
+const INK_SOFT = 'rgba(6,20,27,0.62)';
 
 const tick = () => {
   if (Platform.OS !== 'web') Haptics.selectionAsync();
@@ -62,8 +60,8 @@ export function WalletStack({ cards, activeKey, onChange, onPressFront }: {
 }) {
   const n = cards.length;
   const activeIndex = Math.max(0, cards.findIndex((c) => c.key === activeKey));
-  const layers = Math.min(n - 1, 2);
-  const step = layers === 1 ? STEP_ONE : STEP_TWO;
+  const layers = Math.min(n - 1, MAX_LAYERS);
+  const step = STEPS[layers];
   const dragX = useSharedValue(0);
   // Arah & posisi lepas jari, untuk animasi kartu lama yang "terlempar" ke belakang
   const [toss, setToss] = useState({ dir: 1, fromX: 0 });
@@ -174,19 +172,23 @@ function WalletCard({ card, depth, layers, step, dragX, toss, onPress }: {
         { translateY: Math.max(0, layers - v) * step },
         { translateX: tx },
         { rotateZ: `${tx / 28}deg` },
-        { scale: 1 - 0.05 * Math.min(v, layers + 1) },
+        { scale: 1 - 0.02 * Math.min(v, layers + 1) },
       ],
     };
   });
-  const shade = useAnimatedStyle(() => ({
-    opacity: interpolate(d.get(), [0, 1, 2], [0, 0.4, 0.6], Extrapolation.CLAMP),
+  // Warna kartu & nama ikut beranimasi saat kartu maju/mundur di tumpukan
+  const fill = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(d.get(), DEPTH_STOPS, DEPTH_FILL),
+  }));
+  const nameInk = useAnimatedStyle(() => ({
+    color: interpolateColor(d.get(), DEPTH_STOPS, NAME_INK),
   }));
 
   const name = cardLabel(card);
   const extra = card.kind === 'extra';
-  // Kartu logam: teks gelap. Kartu dompet tambahan (gelap): teks gading.
-  const ink = extra ? colors.ink : colors.onInk;
-  const soft = extra ? 'rgba(243,237,225,0.66)' : 'rgba(21,19,15,0.64)';
+  // Isi kartu hanya terbaca saat di depan (kartu paling terang), jadi tintanya selalu gelap
+  const ink = INK;
+  const soft = INK_SOFT;
 
   let label: string;
   let big: number;
@@ -219,35 +221,34 @@ function WalletCard({ card, depth, layers, step, dragX, toss, onPress }: {
           ? `${name}, ${label} ${formatRupiah(big)}. Ketuk untuk ${extra ? 'detail' : 'lihat riwayat'}`
           : `Pindah ke ${name}`}
         style={({ pressed }) => [{ flex: 1 }, pressed && front && { transform: [{ scale: 0.985 }] }]}>
-        <LinearGradient colors={extra ? tinted(card.provider.color) : METAL[card.type]}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.card, extra && styles.cardExtra]}>
-          {/* Kilau tipis diagonal, seperti kartu logam */}
-          <View style={[styles.sheen, extra && { backgroundColor: 'rgba(255,255,255,0.05)' }]} />
-          {extra ? <View style={[styles.stripe, { backgroundColor: card.provider.color }]} /> : null}
+        <Animated.View style={[styles.card, fill]}>
+          {/* Cahaya lembut dari atas, seperti permukaan matte */}
+          <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0)']}
+            start={{ x: 0, y: 0 }} end={{ x: 0, y: 0.6 }} style={StyleSheet.absoluteFill} />
 
           <View style={styles.top}>
-            <Text style={[styles.name, { color: ink }]} numberOfLines={1}>
+            <Animated.Text style={[styles.name, nameInk]} numberOfLines={1}>
               {card.kind === 'main' ? (card.type === 'shared' ? '💑  ' : '🔒  ') : `${card.emoji || card.provider.emoji}  `}
               {name}
-            </Text>
+            </Animated.Text>
             {card.kind === 'main' && card.type === 'shared' ? (
               <View style={{ flexDirection: 'row' }}>
                 {card.members.filter(Boolean).map((m, i) => (
                   <View key={m!.id} style={{ marginLeft: i ? -9 : 0 }}>
-                    <Avatar emoji={m!.avatar_emoji} size={24} bg="rgba(255,255,255,0.55)" ring="rgba(21,19,15,0.15)" />
+                    <Avatar emoji={m!.avatar_emoji} size={24} bg="rgba(255,255,255,0.6)" ring="rgba(6,20,27,0.14)" />
                   </View>
                 ))}
               </View>
             ) : (
-              <Txt variant="caption" color={soft} style={{ fontFamily: fonts.semibold }}>
+              <Animated.Text style={[styles.tag, nameInk]}>
                 {card.kind === 'main' ? 'Hanya kamu' : card.type === 'shared' ? '💑 Bersama' : '🔒 Pribadi'}
-              </Txt>
+              </Animated.Text>
             )}
           </View>
 
           <View>
             <Txt variant="caption" color={soft} style={{ fontFamily: fonts.semibold }}>{label}</Txt>
-            <Text style={[styles.amount, { color: ink }, over && { color: extra ? colors.danger : '#7A2418' }]}
+            <Text style={[styles.amount, { color: ink }, over && { color: '#8A2A1C' }]}
               numberOfLines={1} adjustsFontSizeToFit>
               {big < 0 ? '−' : ''}{formatRupiah(Math.abs(big))}
             </Text>
@@ -257,28 +258,25 @@ function WalletCard({ card, depth, layers, step, dragX, toss, onPress }: {
             <Txt variant="caption" color={soft} style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{foot[0]}</Txt>
             <Txt variant="caption" color={soft} style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{foot[1]}</Txt>
           </View>
-        </LinearGradient>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shade, shade]} />
+        </Animated.View>
       </Pressable>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  cardWrap: { position: 'absolute', left: 0, right: 0, top: 0, height: CARD_HEIGHT },
+  cardWrap: {
+    position: 'absolute', left: 0, right: 0, top: 0, height: CARD_HEIGHT, borderRadius: CARD_RADIUS,
+    // Tiap kartu menjatuhkan bayangan lembut ke kartu di belakangnya
+    shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: -6 }, elevation: 10,
+  },
   card: {
-    flex: 1, borderRadius: radius.xl, paddingHorizontal: space.xl, paddingTop: 12, paddingBottom: space.lg,
+    flex: 1, borderRadius: CARD_RADIUS, paddingHorizontal: 30, paddingTop: 11, paddingBottom: space.lg,
     justifyContent: 'space-between', overflow: 'hidden',
   },
-  cardExtra: { borderWidth: 1, borderColor: 'rgba(243,237,225,0.08)' },
-  sheen: {
-    position: 'absolute', width: 200, height: 380, top: -120, right: -40, borderRadius: 100,
-    backgroundColor: 'rgba(255,255,255,0.14)', transform: [{ rotateZ: '35deg' }],
-  },
-  stripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
-  shade: { backgroundColor: colors.bg, borderRadius: radius.xl },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, minHeight: 24 },
   name: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 14 },
+  tag: { fontFamily: fonts.semibold, fontSize: 12.5, lineHeight: 17, opacity: 0.72 },
   amount: { fontFamily: fonts.display, fontSize: 36, lineHeight: 42, letterSpacing: -0.4 },
   bottom: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
 });

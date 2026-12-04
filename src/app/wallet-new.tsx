@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton, Button, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
 import { useCouple, useCreateWallet } from '@/features/data';
-import { friendlyError } from '@/features/errors';
+import { friendlyError, isRetryable } from '@/features/errors';
 import type { WalletType } from '@/features/types';
 import { PROVIDERS, type Provider } from '@/lib/providers';
 import { colors, fonts, radius, space } from '@/theme/tokens';
@@ -25,7 +25,11 @@ export default function NewWallet() {
     if (!nameTouched) setName(PROVIDERS.find((p) => p.id === id)!.name);
   };
 
+  const [tried, setTried] = useState(false);
+  const missingName = !name.trim();
   const submit = () => {
+    setTried(true);
+    if (missingName) return;
     const p = PROVIDERS.find((x) => x.id === provider)!;
     create.mutate(
       { type, name: name.trim(), emoji: p.emoji, provider, openingBalance: balance },
@@ -62,6 +66,7 @@ export default function NewWallet() {
 
       <Field label="Nama dompet" value={name} maxLength={40}
         onChangeText={(t) => { setName(t); setNameTouched(true); }} placeholder="mis. GoPay Istri, BCA Gaji" />
+      {tried && missingName ? <Txt variant="caption" color={colors.danger}>Nama dompet belum diisi.</Txt> : null}
 
       <MoneyField label="Saldo sekarang" value={balance} onChange={setBalance}
         hint="Lihat saldonya di aplikasi e-wallet atau m-banking. Bisa disesuaikan nanti." />
@@ -85,8 +90,8 @@ export default function NewWallet() {
         </Txt>
       </View>
 
-      <ErrorText>{create.error ? friendlyError(create.error) : null}</ErrorText>
-      <Button title="Simpan dompet" loading={create.isPending} disabled={!name.trim()} onPress={submit} />
+      <ErrorText onRetry={isRetryable(create.error) ? submit : undefined}>{create.error ? friendlyError(create.error) : null}</ErrorText>
+      <Button title="Simpan dompet" loading={create.isPending} onPress={submit} />
     </Screen>
   );
 }

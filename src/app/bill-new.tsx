@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { BackButton, Button, ErrorText, Field, MoneyField, Screen, Txt } from '@/components/ui';
 import { useCreateBill, useWallets, walletLabel } from '@/features/data';
-import { friendlyError } from '@/features/errors';
+import { friendlyError, isRetryable } from '@/features/errors';
 import { firstDue, fromYmd } from '@/lib/bills';
 import { dayLabel } from '@/lib/dates';
 import { type CategorySlug, getCategory } from '@/parser/categories';
@@ -131,8 +131,8 @@ export default function NewBill() {
           thumbColor={colors.onPrimary} accessibilityLabel="Catat otomatis" />
       </View>
 
-      <ErrorText>{create.error ? friendlyError(create.error) : null}</ErrorText>
-      <Button title="Simpan tagihan" loading={create.isPending} disabled={!chosen} onPress={submit} />
+      <ErrorText onRetry={isRetryable(create.error) ? submit : undefined}>{create.error ? friendlyError(create.error) : null}</ErrorText>
+      <Button title="Simpan tagihan" loading={create.isPending} onPress={submit} />
     </Screen>
   );
 }

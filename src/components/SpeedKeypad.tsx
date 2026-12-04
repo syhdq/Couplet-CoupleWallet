@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Txt } from '@/components/ui';
+import { Txt, useFocusRing } from '@/components/ui';
 import { WalletChips } from '@/components/WalletChips';
 import { useAddTransaction, useDeleteTransaction, useWalletBalances, useWallets, walletLabel } from '@/features/data';
 import { friendlyError } from '@/features/errors';
@@ -53,6 +53,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
   const [error, setError] = useState<string | null>(null);
   // Ketuk simpan saat nominal masih kosong: jelaskan, jangan diam saja
   const [nudge, setNudge] = useState(false);
+  const noteFocus = useFocusRing();
 
   const cats = CATEGORIES.filter((c) => (kind === 'income') === (c.slug === 'pemasukan') || c.slug === 'lainnya');
   const half = Math.ceil(cats.length / 2);
@@ -167,7 +168,8 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
           onChangeText={setNote}
           placeholder="Catatan (opsional)"
           placeholderTextColor={colors.muted}
-          style={styles.note}
+          {...noteFocus.props}
+          style={[styles.note, noteFocus.ring]}
           returnKeyType="done"
         />
 

@@ -6,7 +6,7 @@ import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native
 import { FinanceCalendar } from '@/components/FinanceCalendar';
 import { TxRow } from '@/components/TxRow';
 import { Divider, Pills, Screen, Txt } from '@/components/ui';
-import { spaceOf, useCouple, useDeleteTransaction, useMonthTransactions, useWallets } from '@/features/data';
+import { spaceOf, toastDeleted, useCouple, useDeleteTransaction, useMonthTransactions, useWallets } from '@/features/data';
 import { friendlyError } from '@/features/errors';
 import { useUserId } from '@/features/session';
 import type { Transaction, WalletType } from '@/features/types';
@@ -62,7 +62,7 @@ export default function Transactions() {
       const msg = 'Hanya pencatatnya yang bisa menghapus transaksi ini.';
       return Platform.OS === 'web' ? window.alert(msg) : Alert.alert('Tidak bisa dihapus', msg);
     }
-    const run = () => del.mutate(t, { onError: (e) => Alert.alert('Gagal', friendlyError(e)) });
+    const run = () => del.mutate(t, { onSuccess: () => toastDeleted(t), onError: (e) => Alert.alert('Gagal', friendlyError(e)) });
     const label = `${t.note || 'Transaksi'}, ${formatRupiah(t.amount)}${t.transfer_id ? ' (kedua sisi pindah saldo ikut terhapus)' : ''}`;
     if (Platform.OS === 'web') return window.confirm(`Hapus ${label}?`) && run();
     Alert.alert('Hapus transaksi?', label, [

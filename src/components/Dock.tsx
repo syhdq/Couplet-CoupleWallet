@@ -66,6 +66,7 @@ export function Dock({ state, navigateToTab }: BottomTabBarProps) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Catat transaksi"
+          accessibilityHint="Tekan lama untuk langsung membuka keypad"
           onPress={() => add()}
           onLongPress={() => add({ mode: 'keypad' })}
           style={({ pressed }) => [styles.add, !wide && styles.addRound, pressed && { transform: [{ scale: 0.95 }] }]}>

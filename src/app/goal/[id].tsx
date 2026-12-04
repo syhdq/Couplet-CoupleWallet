@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BackButton, Button, Divider, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
 import { useAddGoalEntry, useCouple, useDeleteGoal, useDeleteGoalEntry, useGoals, useUpdateGoal } from '@/features/data';
 import { confirmAction as ask } from '@/features/dialogs';
-import { friendlyError } from '@/features/errors';
+import { friendlyError, isRetryable } from '@/features/errors';
 import { useUserId } from '@/features/session';
 import { fromYmd, monthlyNeeded } from '@/lib/bills';
 import { dayLabel, monthLabel } from '@/lib/dates';
@@ -92,7 +92,7 @@ export default function GoalDetail() {
           Ini mencatat progres tabungan, tidak mengubah saldo dompet. Kalau uangnya dipindah ke rekening tabungan,
           catat juga lewat Pindah saldo di dompetnya.
         </Txt>
-        <ErrorText>{add.error ? friendlyError(add.error) : null}</ErrorText>
+        <ErrorText onRetry={isRetryable(add.error) ? submit : undefined}>{add.error ? friendlyError(add.error) : null}</ErrorText>
         <Button title={dir === 'in' ? 'Setor' : 'Ambil dari tabungan'}
           loading={add.isPending} onPress={submit} />
       </View>

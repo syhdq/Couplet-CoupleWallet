@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SpeedKeypad } from '@/components/SpeedKeypad';
 import { WalletChips } from '@/components/WalletChips';
-import { Grain, Pills, Txt } from '@/components/ui';
+import { Grain, Pills, Txt, useFocusRing } from '@/components/ui';
 import { mergeParse, parseWithAi } from '@/features/ai';
 import { askCouplet, assistantErrorMessage, useAssistantContext, type AiAnswer } from '@/features/assistant';
 import {
@@ -69,6 +69,10 @@ const haptic = (kind: 'success' | 'light') => {
   else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 };
 
+/** Contoh kalimat untuk layar Catat yang masih kosong: mengajarkan format tanpa tutorial. */
+const EXPENSE_EXAMPLES = ['kopi 35rb', 'martabak 45rb pakai gopay', 'bensin goceng'];
+const INCOME_EXAMPLES = ['gaji 8jt', 'bonus 1,5jt'];
+
 export default function QuickAdd() {
   // Dibuka dari aksi cepat di kartu dompet: dompet & jenis sudah terpilih
   const params = useLocalSearchParams<{ wallet?: WalletType; walletId?: string; kind?: 'income'; mode?: Mode; scan?: ReceiptSource }>();
@@ -93,6 +97,7 @@ export default function QuickAdd() {
   const add = useAddTransaction();
   const del = useDeleteTransaction();
   const [text, setText] = useState('');
+  const inputFocus = useFocusRing();
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const scroll = useRef<ScrollViewInstance>(null);
   const seq = useRef(0);
@@ -314,6 +319,20 @@ export default function QuickAdd() {
           contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1, justifyContent: 'flex-end' }}
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+          {drafts.length === 0 && !text ? (
+            <View style={{ gap: space.sm }}>
+              <Txt variant="label">Tulis bebas, misalnya</Txt>
+              <View style={styles.repeatWrap}>
+                {(incomeMode ? INCOME_EXAMPLES : EXPENSE_EXAMPLES).map((e) => (
+                  <Pressable key={e} onPress={() => setText(e)} accessibilityRole="button"
+                    accessibilityLabel={`Contoh: ${e}. Ketuk untuk mengisi kolom`}
+                    style={({ pressed }) => [styles.repeatChip, styles.exampleChip, pressed && { borderColor: colors.accent }]}>
+                    <Txt variant="label" color={colors.inkSoft} numberOfLines={1}>{e}</Txt>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
           {drafts.length === 0 && repeats.length > 0 ? (
             <View style={{ gap: space.sm }}>
               <Txt variant="label">Catat lagi</Txt>
@@ -403,7 +422,8 @@ export default function QuickAdd() {
             onChangeText={setText}
             placeholder={incomeMode ? 'Catat pemasukan' : 'Catat pengeluaran'}
             placeholderTextColor={colors.muted}
-            style={styles.input}
+            {...inputFocus.props}
+            style={[styles.input, inputFocus.ring]}
             autoFocus
             returnKeyType="send"
             submitBehavior="submit"
@@ -533,15 +553,15 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
             {formatRupiah(parsed.amount)}
           </Txt>
           {parsed.assumedThousands ? (
-            <Txt variant="caption" color={colors.sharedDeep}>Maksudnya {formatRupiah(parsed.amount)}? Ketuk angkanya untuk mengubah.</Txt>
+            <Txt variant="caption" color={colors.accent}>Maksudnya {formatRupiah(parsed.amount)}? Ketuk angkanya untuk mengubah.</Txt>
           ) : null}
         </Pressable>
       )}
 
       {draft.receipt?.date ? (
         <View style={styles.dateChip}>
-          <Ionicons name="calendar-outline" size={14} color={colors.sharedDeep as string} />
-          <Txt variant="caption" color={colors.sharedDeep}>Tanggal struk: {dayLabel(new Date(receiptDateToIso(draft.receipt.date)))}</Txt>
+          <Ionicons name="calendar-outline" size={14} color={colors.accent as string} />
+          <Txt variant="caption" color={colors.selectedInk}>Tanggal struk: {dayLabel(new Date(receiptDateToIso(draft.receipt.date)))}</Txt>
         </View>
       ) : null}
       {draft.error ? <Txt variant="caption" color={colors.danger}>{draft.error}</Txt> : null}
@@ -610,6 +630,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill, paddingHorizontal: 10,
   },
   repeatWrap: { gap: space.sm, alignItems: 'flex-start' },
+  exampleChip: { borderStyle: 'dashed', backgroundColor: 'transparent' },
   repeatChip: {
     flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44, maxWidth: '100%', paddingHorizontal: 14,
     borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
@@ -644,7 +665,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   dateChip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: colors.sharedSoft,
+    flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: colors.selectedSoft,
     borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5,
   },
   send: {

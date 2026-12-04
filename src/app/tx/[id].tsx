@@ -6,10 +6,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BackButton, Button, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
 import {
   useCouple, useDeleteTransaction, useTransaction, useUpdateTransaction, useWallets, walletLabel,
-  type TransactionPatch,
+  toastDeleted, type TransactionPatch,
 } from '@/features/data';
 import { confirmAction } from '@/features/dialogs';
-import { friendlyError } from '@/features/errors';
+import { friendlyError, isRetryable } from '@/features/errors';
 import { useUserId } from '@/features/session';
 import type { Transaction, TxKind, Wallet } from '@/features/types';
 import { dayLabel, timeLabel } from '@/lib/dates';
@@ -87,7 +87,7 @@ function EditForm({ tx }: { tx: Transaction }) {
       'Hapus transaksi?',
       `${tx.note || getCategory(tx.category_slug).name}, ${formatRupiah(tx.amount)}${tx.transfer_id ? '\nKedua sisi pindah saldo ikut terhapus.' : ''}`,
       'Hapus',
-      () => del.mutate(tx, { onSuccess: () => router.back() }),
+      () => del.mutate(tx, { onSuccess: () => { router.back(); toastDeleted(tx); } }),
     );
 
   return (
@@ -200,7 +200,9 @@ function EditForm({ tx }: { tx: Transaction }) {
             </View>
           </View>
 
-          <ErrorText>{update.error ? friendlyError(update.error) : del.error ? friendlyError(del.error) : null}</ErrorText>
+          <ErrorText onRetry={isRetryable(update.error) ? save : undefined}>
+            {update.error ? friendlyError(update.error) : del.error ? friendlyError(del.error) : null}
+          </ErrorText>
           <View style={{ gap: space.sm }}>
             <Button title="Simpan perubahan" loading={update.isPending} onPress={save} />
             <Button title="Hapus transaksi" variant="ghost" color={colors.danger} loading={del.isPending} onPress={remove}

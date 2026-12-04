@@ -13,6 +13,7 @@ import { Button, Txt } from '@/components/ui';
 import { useCouple, useProfile, useRealtimeSync } from '@/features/data';
 import { friendlyError, rawError } from '@/features/errors';
 import { queryClient } from '@/features/queryClient';
+import { Toaster } from '@/components/Toaster';
 import { SessionProvider, useSession } from '@/features/session';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { colors, space } from '@/theme/tokens';
@@ -30,6 +31,7 @@ export default function RootLayout() {
       <SessionProvider>
         <StatusBar style="light" />
         {isSupabaseConfigured ? <RootNavigator fontsLoaded={fontsLoaded} /> : <ConfigMissing fontsLoaded={fontsLoaded} />}
+        <Toaster />
       </SessionProvider>
     </QueryClientProvider>
     </GestureHandlerRootView>

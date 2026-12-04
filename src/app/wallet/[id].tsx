@@ -7,9 +7,9 @@ import { TxRow } from '@/components/TxRow';
 import { BackButton, Button, Divider, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
 import {
   useCouple, useDeleteTransaction, useDeleteWallet, useTransfer, useUpdateWallet, useWalletBalances,
-  useWalletTransactions, useWallets,
+  toastDeleted, useWalletTransactions, useWallets,
 } from '@/features/data';
-import { friendlyError } from '@/features/errors';
+import { friendlyError, isRetryable } from '@/features/errors';
 import { useUserId } from '@/features/session';
 import type { Transaction, Wallet } from '@/features/types';
 import { dayLabel } from '@/lib/dates';
@@ -61,7 +61,7 @@ export default function WalletDetail() {
   const removeTx = (t: Transaction) => {
     if (t.created_by !== uid) return notify('Tidak bisa dihapus', 'Hanya pencatatnya yang bisa menghapus transaksi ini.');
     confirm('Hapus transaksi?', `${t.note}, ${formatRupiah(t.amount)}${t.transfer_id ? '\nKedua sisi pindah saldo ikut terhapus.' : ''}`, 'Hapus',
-      () => delTx.mutate(t, { onError: (e) => notify('Gagal', friendlyError(e)) }));
+      () => delTx.mutate(t, { onSuccess: () => toastDeleted(t), onError: (e) => notify('Gagal', friendlyError(e)) }));
   };
 
   return (
@@ -75,8 +75,9 @@ export default function WalletDetail() {
       </View>
 
       <View style={[styles.hero, { borderColor: p.color + '66' }]}>
-        <View style={[styles.stripe, { backgroundColor: p.color }]} />
-        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 30 }}>{wallet.emoji || p.emoji}</Text>
+        <View style={[styles.badge, { backgroundColor: p.color + '2E' }]}>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 26 }}>{wallet.emoji || p.emoji}</Text>
+        </View>
         <Txt variant="caption">Saldo</Txt>
         <Txt variant="display" color={balance < 0 ? colors.danger : colors.ink} numberOfLines={1} adjustsFontSizeToFit>
           {formatRupiah(balance)}
@@ -142,11 +143,15 @@ function TransferPanel({ wallet, others, balance, onDone }: { wallet: Wallet; ot
   const [dir, setDir] = useState<'out' | 'in'>('out');
   const [target, setTarget] = useState<string | null>(null);
   const [amount, setAmount] = useState(0);
+  const [tried, setTried] = useState(false);
   const crossesToShared = (from: Wallet, to: Wallet) => from.type === 'private' && to.type === 'shared';
   const targetWallet = others.find((w) => w.id === target);
 
+  const missingTarget = !targetWallet;
+  const missingAmount = amount <= 0;
   const submit = () => {
-    if (!targetWallet) return;
+    setTried(true);
+    if (!targetWallet || missingAmount) return;
     const [from, to] = dir === 'out' ? [wallet.id, targetWallet.id] : [targetWallet.id, wallet.id];
     transfer.mutate({ from, to, amount }, { onSuccess: () => { setAmount(0); onDone(); } });
   };
@@ -172,6 +177,7 @@ function TransferPanel({ wallet, others, balance, onDone }: { wallet: Wallet; ot
           );
         })}
       </View>
+      {tried && missingTarget ? <Txt variant="caption" color={colors.danger}>Pilih dompet {dir === 'out' ? 'tujuan' : 'asal'} dulu.</Txt> : null}
       <MoneyField value={amount} onChange={setAmount} placeholder="Nominal"
         hint={dir === 'out' && amount > balance ? `Lebih dari saldo (${formatRupiah(balance)}). Tetap bisa disimpan.` : undefined} />
       {targetWallet && (dir === 'out' ? crossesToShared(wallet, targetWallet) : crossesToShared(targetWallet, wallet)) ? (
@@ -179,9 +185,12 @@ function TransferPanel({ wallet, others, balance, onDone }: { wallet: Wallet; ot
           Pasanganmu akan melihat “Setoran ke dompet bersama”. Nama dompet pribadimu tidak ikut terlihat.
         </Txt>
       ) : null}
+      {tried && missingAmount ? <Txt variant="caption" color={colors.danger}>Isi nominalnya dulu.</Txt> : null}
       <Txt variant="caption" style={{ fontSize: 13, lineHeight: 19 }}>Pindah saldo tidak dihitung sebagai pengeluaran.</Txt>
-      <ErrorText>{transfer.error ? friendlyError(transfer.error) : null}</ErrorText>
-      <Button title="Pindahkan" loading={transfer.isPending} disabled={!target || amount <= 0} onPress={submit} />
+      <ErrorText onRetry={isRetryable(transfer.error) ? submit : undefined}>
+        {transfer.error ? friendlyError(transfer.error) : null}
+      </ErrorText>
+      <Button title="Pindahkan" loading={transfer.isPending} onPress={submit} />
     </View>
   );
 }
@@ -190,19 +199,25 @@ function EditPanel({ wallet, balance, onDone }: { wallet: Wallet; balance: numbe
   const update = useUpdateWallet();
   const [name, setName] = useState(wallet.name);
   const [actual, setActual] = useState(balance);
-  const save = () =>
+  const [tried, setTried] = useState(false);
+  const missingName = !name.trim();
+  const save = () => {
+    setTried(true);
+    if (missingName) return;
     update.mutate(
       // Saldo awal digeser supaya saldo = angka yang diketik, tanpa membuat transaksi palsu
       { id: wallet.id, name: name.trim(), opening_balance: wallet.opening_balance + (actual - balance) },
       { onSuccess: onDone },
     );
+  };
   return (
     <View style={styles.panel}>
       {!wallet.is_main ? <Field label="Nama" value={name} onChangeText={setName} maxLength={40} /> : null}
+      {tried && missingName ? <Txt variant="caption" color={colors.danger}>Nama dompet belum diisi.</Txt> : null}
       <MoneyField label="Saldo sebenarnya" value={actual} onChange={setActual} allowNegative
         hint="Samakan dengan saldo di aplikasi e-wallet atau m-banking." />
-      <ErrorText>{update.error ? friendlyError(update.error) : null}</ErrorText>
-      <Button title="Simpan" loading={update.isPending} disabled={!name.trim()} onPress={save} />
+      <ErrorText onRetry={isRetryable(update.error) ? save : undefined}>{update.error ? friendlyError(update.error) : null}</ErrorText>
+      <Button title="Simpan" loading={update.isPending} onPress={save} />
     </View>
   );
 }
@@ -212,7 +227,7 @@ const styles = StyleSheet.create({
   hero: {
     borderRadius: radius.xl, padding: space.xl, gap: 4, backgroundColor: colors.surface, borderWidth: 1, overflow: 'hidden',
   },
-  stripe: { position: 'absolute', top: 0, left: 0, right: 0, height: 4 },
+  badge: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
   actions: { flexDirection: 'row', gap: space.sm, justifyContent: 'space-around' },
   action: { alignItems: 'center', gap: 6, width: 76 },
   actionIcon: {

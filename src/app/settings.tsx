@@ -41,7 +41,7 @@ export default function Settings() {
             <Txt variant="caption">{session?.user.email}</Txt>
           </View>
           <Pressable onPress={() => setEditingProfile((v) => !v)} hitSlop={10}>
-            <Txt variant="label" color={colors.sharedDeep}>{editingProfile ? 'Tutup' : 'Ubah profil'}</Txt>
+            <Txt variant="label" color={colors.accent}>{editingProfile ? 'Tutup' : 'Ubah profil'}</Txt>
           </Pressable>
         </View>
         {editingProfile ? (

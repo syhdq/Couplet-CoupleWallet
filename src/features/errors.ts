@@ -35,6 +35,13 @@ export function rawError(e: unknown): string {
   return String(e);
 }
 
+/** Galat sementara (jaringan/server) yang layak dicoba ulang; galat validasi tidak. */
+export function isRetryable(e: unknown): boolean {
+  if (!e) return false;
+  return /network request failed|failed to fetch|network ?error|timeout|timed out|fetch failed|\b50[0234]\b|bad gateway|service unavailable/i
+    .test(rawError(e));
+}
+
 export function friendlyError(e: unknown): string {
   const msg = rawError(e);
   return MESSAGES.find(([re]) => re.test(msg))?.[1] ?? `Terjadi kesalahan: ${msg}`;

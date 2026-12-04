@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { EmojiPicker } from '@/components/EmojiPicker';
 import { BackButton, Button, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
 import { useCouple, useCreateGoal } from '@/features/data';
-import { friendlyError } from '@/features/errors';
+import { friendlyError, isRetryable } from '@/features/errors';
 import type { WalletType } from '@/features/types';
 import { fromYmd, monthlyNeeded, toYmd } from '@/lib/bills';
 import { monthLabel } from '@/lib/dates';
@@ -38,11 +38,17 @@ export default function NewGoal() {
   const targetDate = deadline === 'none' ? null : toYmd(new Date(now.getFullYear(), now.getMonth() + Number(deadline), 1));
   const perMonth = monthlyNeeded(target, 0, targetDate, now);
 
-  const submit = () =>
+  const [tried, setTried] = useState(false);
+  const missingName = !name.trim();
+  const missingTarget = target <= 0;
+  const submit = () => {
+    setTried(true);
+    if (missingName || missingTarget) return;
     create.mutate(
       { type, coupleId: couple.data?.coupleId ?? null, name: name.trim(), emoji, target, targetDate },
       { onSuccess: () => router.back() },
     );
+  };
 
   return (
     <Screen>
@@ -53,6 +59,7 @@ export default function NewGoal() {
 
       <View style={{ gap: space.sm }}>
         <Field label="Untuk apa" value={name} onChangeText={setName} maxLength={40} placeholder="mis. Liburan ke Bali" />
+        {tried && missingName ? <Txt variant="caption" color={colors.danger}>Tulis dulu untuk apa tabungannya.</Txt> : null}
         <View style={styles.wrap}>
           {PRESETS.map((p) => (
             <Pressable key={p.name} onPress={() => { setName(p.name); setEmoji(p.emoji); }}
@@ -66,6 +73,7 @@ export default function NewGoal() {
       <EmojiPicker value={emoji} onChange={setEmoji} emojis={EMOJIS} size={44} />
 
       <MoneyField label="Target" value={target} onChange={setTarget} />
+      {tried && missingTarget ? <Txt variant="caption" color={colors.danger}>Isi target nominalnya dulu.</Txt> : null}
 
       <View style={{ gap: space.sm }}>
         <Txt variant="label">Tercapai dalam</Txt>
@@ -99,8 +107,8 @@ export default function NewGoal() {
         </Txt>
       </View>
 
-      <ErrorText>{create.error ? friendlyError(create.error) : null}</ErrorText>
-      <Button title="Buat target" loading={create.isPending} disabled={!name.trim() || target <= 0} onPress={submit} />
+      <ErrorText onRetry={isRetryable(create.error) ? submit : undefined}>{create.error ? friendlyError(create.error) : null}</ErrorText>
+      <Button title="Buat target" loading={create.isPending} onPress={submit} />
     </Screen>
   );
 }

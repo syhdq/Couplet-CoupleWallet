@@ -176,6 +176,18 @@ export function Field({ label, hint, style, onFocus, onBlur, ...rest }: TextInpu
   );
 }
 
+/**
+ * Cincin fokus yang sama dengan Field, untuk TextInput buatan sendiri (chat, catatan, tanya AI).
+ * Pakai: `const f = useFocusRing();` lalu `<TextInput {...f.props} style={[gaya, f.ring]} />`.
+ */
+export function useFocusRing() {
+  const [on, setOn] = useState(false);
+  return {
+    ring: on ? styles.fieldFocus : null,
+    props: { onFocus: () => setOn(true), onBlur: () => setOn(false) },
+  };
+}
+
 /** Input nominal Rupiah: ketik angka, tampil "Rp35.000". value = angka (0 = kosong). */
 export function MoneyField({ value, onChange, allowNegative, ...rest }: Omit<TextInputProps, 'value' | 'onChangeText' | 'onChange'> & {
   label?: string; hint?: string; value: number; onChange: (n: number) => void; allowNegative?: boolean;
@@ -239,11 +251,18 @@ export function Avatar({ emoji, size = 36, bg = colors.surfaceAlt, ring }: {
   );
 }
 
-export function ErrorText({ children }: { children?: string | null }) {
+/** Kotak galat. Dengan `onRetry`, ada tombol "Coba lagi" (untuk galat jaringan/server). */
+export function ErrorText({ children, onRetry }: { children?: string | null; onRetry?: () => void }) {
   if (!children) return null;
   return (
-    <View style={styles.error}>
-      <Txt variant="label" color={colors.danger}>{children}</Txt>
+    <View style={[styles.error, onRetry && styles.errorRetry]} accessibilityLiveRegion="polite">
+      <Txt variant="label" color={colors.danger} style={{ flex: 1 }}>{children}</Txt>
+      {onRetry ? (
+        <Pressable onPress={onRetry} accessibilityRole="button" accessibilityLabel="Coba lagi" hitSlop={6}
+          style={({ pressed }) => [styles.retry, pressed && { opacity: 0.7 }]}>
+          <Txt variant="label" color={colors.ink} style={{ fontFamily: fonts.semibold }}>Coba lagi</Txt>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -286,4 +305,9 @@ const styles = StyleSheet.create({
     ...edge, ...shadow.soft,
   },
   error: { backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: space.md },
+  errorRetry: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs, paddingRight: space.xs },
+  retry: {
+    minHeight: 44, paddingHorizontal: space.md, borderRadius: radius.pill, justifyContent: 'center',
+    borderWidth: 1, borderColor: 'rgba(242,144,127,0.45)',
+  },
 });

@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { DonutChart } from '@/components/DonutChart';
-import { Pills, Screen, SectionTitle, Txt } from '@/components/ui';
+import { Pills, Screen, SectionTitle, Txt, useFocusRing } from '@/components/ui';
 import { askCouplet, assistantErrorMessage, useAssistantContext, type AiAnswer, type Scope } from '@/features/assistant';
 import { monthKey, spaceOf, useCouple, useMonthTransactions, useWallets, walletLabel } from '@/features/data';
 import { useUserId } from '@/features/session';
@@ -276,6 +276,7 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
   const [asked, setAsked] = useState<Asked[]>([]);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
+  const askFocus = useFocusRing();
   const seq = useRef(0);
 
   const summarize = async () => {
@@ -309,7 +310,7 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
       <Pressable onPress={() => setOpen((v) => !v)} style={styles.aiHead} accessibilityRole="button"
         accessibilityState={{ expanded: open }} accessibilityLabel="Couplet AI, ringkas atau tanya soal bulan ini">
         <View style={{ flex: 1, gap: 2 }}>
-          <Txt variant="heading" color={colors.sharedDeep}>✦ Couplet AI</Txt>
+          <Txt variant="heading"><Txt variant="heading" color={colors.accent}>✦</Txt> Couplet AI</Txt>
           <Txt variant="caption">
             {open ? 'Gemini hanya membaca ringkasan angka, bukan seluruh catatanmu.' : 'Ringkas bulan ini atau tanya soal pengeluaranmu.'}
           </Txt>
@@ -341,7 +342,7 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
 
       <View style={styles.askRow}>
         <TextInput maxFontSizeMultiplier={1.35} value={q} onChangeText={setQ} placeholder="Tanya, mis. berapa habis buat makan?"
-          placeholderTextColor={colors.muted} style={styles.askInput} returnKeyType="send"
+          placeholderTextColor={colors.muted} {...askFocus.props} style={[styles.askInput, askFocus.ring]} returnKeyType="send"
           onSubmitEditing={() => ask(q)} editable={ready} />
         <Pressable onPress={() => ask(q)} disabled={!q.trim() || !ready} style={[styles.askSend, !q.trim() && { opacity: 0.35 }]}
           accessibilityLabel="Kirim pertanyaan">

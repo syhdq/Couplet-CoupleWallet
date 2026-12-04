@@ -8,7 +8,7 @@ import {
   spaceOf, useBills, useDeleteBill, useGoals, usePayBill, useUpdateBill, useWallets, walletLabel,
 } from '@/features/data';
 import { confirmAction } from '@/features/dialogs';
-import { friendlyError } from '@/features/errors';
+import { friendlyError, isRetryable } from '@/features/errors';
 import type { Bill, Goal } from '@/features/types';
 import { daysUntil, dueLabel, fromYmd, monthlyNeeded, nextDue } from '@/lib/bills';
 import { monthLabel } from '@/lib/dates';
@@ -43,7 +43,7 @@ export default function Plan() {
           {list.length} tagihan, sekitar {formatRupiah(monthlyBills)} per bulan
         </Txt>
       ) : null}
-      {bills.error ? <ErrorText>{friendlyError(bills.error)}</ErrorText> : null}
+      {bills.error ? <ErrorText onRetry={() => bills.refetch()}>{friendlyError(bills.error)}</ErrorText> : null}
       {bills.isLoading ? <Txt color={colors.muted}>Memuat…</Txt> : list.length === 0 ? (
         <Empty emoji="🧾" title="Belum ada tagihan rutin"
           text="Listrik, internet, cicilan, kos: catat sekali, nanti diingatkan atau dicatat otomatis tiap bulan." />
@@ -58,7 +58,7 @@ export default function Plan() {
 
       {/* ── Tabungan ── */}
       <SectionTitle right={<AddLink label="Target" onPress={() => router.push('/goal-new')} />}>Tabungan</SectionTitle>
-      {goals.error ? <ErrorText>{friendlyError(goals.error)}</ErrorText> : null}
+      {goals.error ? <ErrorText onRetry={() => goals.refetch()}>{friendlyError(goals.error)}</ErrorText> : null}
       {goals.isLoading ? <Txt color={colors.muted}>Memuat…</Txt> : (goals.data?.goals ?? []).length === 0 ? (
         <Empty emoji="🎯" title="Belum ada target tabungan"
           text="Dana darurat, liburan, DP rumah. Setor sedikit-sedikit dan lihat progresnya berdua." />
@@ -98,6 +98,12 @@ function BillRow({ bill, walletName, space: walletSpace, focus }: {
   const del = useDeleteBill();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(bill.amount);
+  const [payTried, setPayTried] = useState(false);
+  const payBill = () => {
+    setPayTried(true);
+    if (amount <= 0) return;
+    pay.mutate({ id: bill.id, amount }, { onSuccess: () => setOpen(false) });
+  };
   // Dibuka dari Beranda: tiap token `focus` baru membuka baris ini
   const [seen, setSeen] = useState<string | undefined>();
   if (focus && focus !== seen) {
@@ -134,18 +140,23 @@ function BillRow({ bill, walletName, space: walletSpace, focus }: {
         </View>
         <View style={{ alignItems: 'flex-end', gap: 2 }}>
           <Txt variant="amount">{formatRupiah(bill.amount)}</Txt>
-          <Txt variant="caption" color={late ? colors.danger : dueSoon ? colors.sharedDeep : colors.muted}>
-            {bill.auto_record ? `Otomatis, ${dueLabel(bill.next_due).toLowerCase()}` : dueLabel(bill.next_due)}
-          </Txt>
+          <View style={styles.due}>
+            {late || dueSoon ? (
+              <Ionicons name={late ? 'alert-circle' : 'time-outline'} size={13} color={(late ? colors.danger : colors.inkSoft) as string} />
+            ) : null}
+            <Txt variant="caption" color={late ? colors.danger : dueSoon ? colors.inkSoft : colors.muted}>
+              {bill.auto_record ? `Otomatis, ${dueLabel(bill.next_due).toLowerCase()}` : dueLabel(bill.next_due)}
+            </Txt>
+          </View>
         </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted as string} />
       </View>
       {open ? (
         <View style={{ gap: space.sm }}>
           <MoneyField value={amount} onChange={setAmount} hint="Ubah kalau tagihan bulan ini berbeda." />
-          <ErrorText>{pay.error ? friendlyError(pay.error) : null}</ErrorText>
-          <Button title={`Bayar ${formatRupiah(amount)}`} loading={pay.isPending} disabled={amount <= 0}
-            onPress={() => pay.mutate({ id: bill.id, amount }, { onSuccess: () => setOpen(false) })} />
+          {payTried && amount <= 0 ? <Txt variant="caption" color={colors.danger}>Isi nominalnya dulu.</Txt> : null}
+          <ErrorText onRetry={isRetryable(pay.error) ? payBill : undefined}>{pay.error ? friendlyError(pay.error) : null}</ErrorText>
+          <Button title={`Bayar ${formatRupiah(amount)}`} loading={pay.isPending} onPress={payBill} />
           <Txt variant="caption" style={{ textAlign: 'center' }}>
             Tercatat sebagai pengeluaran, jatuh tempo berikutnya {next.getDate()} {monthLabel(next)}.
           </Txt>
@@ -210,6 +221,7 @@ function GoalCard({ goal, saved }: { goal: Goal; saved: number }) {
 }
 
 const styles = StyleSheet.create({
+  due: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   addLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   empty: {
     alignItems: 'center', gap: 4, padding: space.xl, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed',

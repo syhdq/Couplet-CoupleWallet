@@ -33,7 +33,7 @@ export function FinanceCalendar({ month, txs, selected, onSelect, today }: {
       <View>
         <View style={styles.week}>
           {WEEKDAYS.map((w, i) => (
-            <Txt key={w} variant="caption" style={[styles.weekday, i >= 5 && { color: colors.sharedDeep }]}>{w}</Txt>
+            <Txt key={w} variant="caption" style={[styles.weekday, i >= 5 && { color: colors.inkSoft }]}>{w}</Txt>
           ))}
         </View>
         {monthGrid(month).map((week, wi) => (

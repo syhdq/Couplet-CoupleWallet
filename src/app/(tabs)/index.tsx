@@ -189,7 +189,11 @@ export default function Home() {
               <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>🧾</Text>
               <View style={{ flex: 1 }}>
                 <Txt variant="heading" numberOfLines={1}>{b.name}, {formatRupiah(b.amount)}</Txt>
-                <Txt variant="caption" color={daysUntil(b.next_due) < 0 ? colors.danger : colors.sharedDeep}>{dueLabel(b.next_due)}</Txt>
+                <View style={styles.due}>
+                  <Ionicons name={daysUntil(b.next_due) < 0 ? 'alert-circle' : 'time-outline'} size={13}
+                    color={(daysUntil(b.next_due) < 0 ? colors.danger : colors.inkSoft) as string} />
+                  <Txt variant="caption" color={daysUntil(b.next_due) < 0 ? colors.danger : colors.inkSoft}>{dueLabel(b.next_due)}</Txt>
+                </View>
               </View>
             </Pressable>
             <Pressable onPress={() => payNow(b)} disabled={pay.isPending} accessibilityRole="button"
@@ -208,7 +212,7 @@ export default function Home() {
                 <Txt variant="subtitle">Siapa bayar bulan ini</Txt>
                 <SplitBar mine={mine} theirs={theirs} budget={sharedSafe.budget} />
                 <View style={styles.legend}>
-                  <Legend profile={me} label="Kamu" amount={mine} color={colors.ink} />
+                  <Legend profile={me} label="Kamu" amount={mine} color={colors.accent} />
                   {partner ? <Legend profile={partner} label={partner.display_name} amount={theirs} color={colors.shared} /> : null}
                 </View>
               </View>
@@ -255,7 +259,7 @@ function SplitBar({ mine, theirs, budget }: { mine: number; theirs: number; budg
   const seg = (v: number) => (v > 0 ? Math.max(v / total, 0.02) : 0);
   return (
     <View style={styles.bar} accessibilityLabel="Porsi pengeluaran bersama">
-      {mine > 0 ? <View style={{ flex: seg(mine), backgroundColor: colors.ink, borderRadius: radius.pill }} /> : null}
+      {mine > 0 ? <View style={{ flex: seg(mine), backgroundColor: colors.accent, borderRadius: radius.pill }} /> : null}
       {theirs > 0 ? <View style={{ flex: seg(theirs), backgroundColor: colors.shared, borderRadius: radius.pill }} /> : null}
       <View style={{ flex: Math.max(0, 1 - seg(mine) - seg(theirs)) }} />
     </View>
@@ -272,6 +276,7 @@ function Legend({ profile, label, amount, color }: { profile?: Profile | null; l
 }
 
 const styles = StyleSheet.create({
+  due: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   pair: { flexDirection: 'row' },
   switcher: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: -space.md },

@@ -2,7 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
+import { friendlyError } from '@/features/errors';
+import { queryClient } from '@/features/queryClient';
 import { useUserId } from '@/features/session';
+import { showToast } from '@/features/toast';
 import type { Bill, CoupleInfo, Goal, GoalEntry, Profile, Transaction, TxKind, Wallet, WalletType } from '@/features/types';
 import { toYmd } from '@/lib/bills';
 import { startOfMonth, startOfNextMonth } from '@/lib/budget';
@@ -326,7 +329,31 @@ export function useUpdateBudget() {
 
 export const walletLabel = (t: WalletType) => (t === 'shared' ? 'Dompet Bersama' : 'Dompet Pribadi');
 
-function invalidateMoney(qc: ReturnType<typeof useQueryClient>) {
+/**
+ * Kembalikan transaksi yang baru dihapus (toast "Urungkan"). Dibuat ulang dengan isi yang sama;
+ * id dan waktu dibuat baru. Pindah saldo tidak didukung (dibuat lewat RPC berpasangan).
+ */
+export async function restoreTransaction(tx: Transaction) {
+  unwrap(await supabase.from('transactions').insert({
+    wallet_id: tx.wallet_id, amount: tx.amount, kind: tx.kind, category_slug: tx.category_slug, note: tx.note,
+    raw_input: tx.raw_input, source: tx.source, occurred_at: tx.occurred_at,
+  }));
+  invalidateMoney(queryClient);
+}
+
+/** Toast setelah transaksi dihapus, dengan "Urungkan" (kecuali pindah saldo). */
+export function toastDeleted(tx: Transaction) {
+  if (tx.transfer_id) return showToast('Pindah saldo dihapus.');
+  showToast('Transaksi dihapus.', {
+    label: 'Urungkan',
+    run: () => restoreTransaction(tx).then(
+      () => showToast('Transaksi dikembalikan.', undefined, 2500),
+      (e) => showToast(`Gagal mengembalikan: ${friendlyError(e)}`),
+    ),
+  });
+}
+
+function invalidateMoney(qc: Pick<ReturnType<typeof useQueryClient>, 'invalidateQueries'>) {
   qc.invalidateQueries({ queryKey: ['transactions'] });
   qc.invalidateQueries({ queryKey: ['balances'] });
 }

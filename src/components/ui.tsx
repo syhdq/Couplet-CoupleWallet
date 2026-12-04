@@ -11,15 +11,15 @@ import { colors, DOCK_GAP, DOCK_HEIGHT, fonts, radius, shadow, space } from '@/t
 // ───────────────────────── Text ─────────────────────────
 // Skala ~1.25: 12 · 13 · 15 · 17 · 22 · 28 · 44 · 56
 const variants = {
-  hero: { fontFamily: fonts.displayHeavy, fontSize: 56, lineHeight: 60, letterSpacing: -2, color: colors.ink },
-  display: { fontFamily: fonts.displayHeavy, fontSize: 40, lineHeight: 44, letterSpacing: -1.2, color: colors.ink },
-  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.6, color: colors.ink },
-  subtitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 24, letterSpacing: -0.3, color: colors.ink },
+  hero: { fontFamily: fonts.displayHeavy, fontSize: 58, lineHeight: 64, letterSpacing: -1, color: colors.ink },
+  display: { fontFamily: fonts.displayHeavy, fontSize: 40, lineHeight: 46, letterSpacing: -0.5, color: colors.ink },
+  title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.3, color: colors.ink },
+  subtitle: { fontFamily: fonts.display, fontSize: 22, lineHeight: 27, color: colors.ink },
   heading: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 21, color: colors.ink },
   body: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.ink },
   label: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, color: colors.inkSoft },
   caption: { fontFamily: fonts.medium, fontSize: 12.5, lineHeight: 17, color: colors.muted },
-  amount: { fontFamily: fonts.display, fontSize: 16, lineHeight: 20, color: colors.ink, fontVariant: ['tabular-nums'] },
+  amount: { fontFamily: fonts.semibold, fontSize: 15.5, lineHeight: 20, color: colors.ink, fontVariant: ['tabular-nums'] },
 } satisfies Record<string, TextStyle>;
 
 export type TxtVariant = keyof typeof variants;
@@ -92,7 +92,7 @@ type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
 
 export function Button({ title, variant = 'primary', loading, icon, style, color, disabled, ...rest }: ButtonProps) {
   const bg = {
-    primary: color ?? colors.ink,
+    primary: color ?? colors.accent,
     secondary: colors.surface,
     ghost: 'transparent',
     danger: colors.dangerSoft,
@@ -195,21 +195,24 @@ export function ErrorText({ children }: { children?: string | null }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   screenContent: { paddingHorizontal: space.xl, paddingTop: space.lg, gap: space.lg },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, ...shadow.card },
+  card: {
+    backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
+  },
   sectionTitle: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: space.sm },
   button: {
     height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: space.xxl, flexDirection: 'row',
   },
-  buttonOutline: { borderWidth: 1.5, borderColor: colors.border },
+  buttonOutline: { borderWidth: 1, borderColor: colors.border },
   field: {
     height: 54, borderRadius: radius.md, backgroundColor: colors.surface, paddingHorizontal: space.lg,
-    fontFamily: fonts.medium, fontSize: 16, color: colors.ink, borderWidth: 1.5, borderColor: colors.border,
+    fontFamily: fonts.medium, fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.border,
   },
   pills: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
   pill: {
     height: 38, paddingHorizontal: space.lg, borderRadius: radius.pill, justifyContent: 'center',
-    borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface,
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
   back: {
     width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',

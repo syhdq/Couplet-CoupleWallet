@@ -39,8 +39,8 @@ export function Dock({ state, navigateToTab }: BottomTabBarProps) {
         accessibilityLabel={item.label}
         onPress={() => { tap(); navigateToTab(route.key); }}
         style={styles.tab}>
-        <Ionicons name={active ? item.iconActive : item.icon} size={22} color={active ? colors.onInk : colors.onInkMuted} />
-        <Txt variant="caption" color={active ? colors.onInk : colors.onInkMuted} style={styles.tabLabel}>{item.label}</Txt>
+        <Ionicons name={active ? item.iconActive : item.icon} size={22} color={(active ? colors.accent : colors.muted) as string} />
+        <Txt variant="caption" color={active ? colors.accent : colors.muted} style={styles.tabLabel}>{item.label}</Txt>
         <View style={[styles.dot, { opacity: active ? 1 : 0 }]} />
       </Pressable>
     );
@@ -67,15 +67,16 @@ export function Dock({ state, navigateToTab }: BottomTabBarProps) {
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: space.xl, right: space.xl, alignItems: 'center' },
   dock: {
-    height: DOCK_HEIGHT, width: '100%', maxWidth: 420, borderRadius: radius.pill, backgroundColor: colors.ink,
+    height: DOCK_HEIGHT, width: '100%', maxWidth: 420, borderRadius: radius.pill, backgroundColor: colors.dock,
+    borderWidth: 1, borderColor: 'rgba(212,175,97,0.28)',
     flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, ...shadow.dock,
   },
   tab: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', gap: 1 },
   tabLabel: { fontSize: 11, lineHeight: 14 },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.kunyit, marginTop: 2 },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.accent, marginTop: 2 },
   add: {
     height: 48, paddingHorizontal: 22, borderRadius: radius.pill, backgroundColor: colors.shared,
     flexDirection: 'row', alignItems: 'center', gap: 6,
   },
-  addLabel: { fontFamily: fonts.display, fontSize: 17 },
+  addLabel: { fontFamily: fonts.bold, fontSize: 16 },
 });

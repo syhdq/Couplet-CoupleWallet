@@ -1,66 +1,68 @@
-// Couplet — "Jambu & Pandan"
-// Dua dompet, dua warna dari dapur Indonesia: jambu untuk yang dibagi berdua,
-// pandan untuk yang disimpan sendiri. Tinta aubergine menggantikan hitam.
+// Couplet — "Hitam & Emas"
+// Latar hitam hangat (bukan hitam pekat), emas untuk dompet bersama,
+// platinum untuk dompet pribadi. Teks gading supaya tidak menyilaukan.
 export const palette = {
-  paper: '#F5F3FA',     // latar: putih lavender, bukan krem
-  ink: '#251A3D',       // tinta aubergine
-  jambu: '#FF5A87',     // Dompet Bersama
-  pandan: '#1E9E6A',    // Dompet Pribadi
-  kunyit: '#FFC233',    // sorotan kecil (hari ini)
-  lavender: '#8C84A6',  // teks sekunder
+  arang: '#100F0D',     // latar
+  gading: '#F3EDE1',    // teks utama
+  emas: '#D4AF61',      // Dompet Bersama + aksen utama
+  platinum: '#B9C2CF',  // Dompet Pribadi
+  pasir: '#8F8778',     // teks sekunder
 };
 
 export const colors = {
-  bg: palette.paper,
-  surface: '#FFFFFF',
-  surfaceAlt: '#ECE8F5',
-  ink: palette.ink,
-  inkSoft: '#4B3F66',
-  muted: palette.lavender,
-  border: '#E4DEEF',
-  track: '#E9E4F3',
-  shared: palette.jambu,
-  sharedDeep: '#D93A68',
-  sharedSoft: '#FFE4EC',
-  private: palette.pandan,
-  privateDeep: '#15774F',
-  privateSoft: '#DCF2E8',
-  kunyit: palette.kunyit,
-  kunyitSoft: '#FFF3D1',
-  danger: '#D8344A',
-  dangerSoft: '#FDE4E7',
-  success: palette.pandan,
-  successSoft: '#DCF2E8',
-  onInk: '#FFFFFF',
-  onInkMuted: '#A99FC4',
+  bg: palette.arang,
+  surface: '#1A1815',
+  surfaceAlt: '#24211C',
+  ink: palette.gading,
+  inkSoft: '#CFC6B4',
+  muted: palette.pasir,
+  border: '#332E26',
+  track: '#2A261F',
+  accent: palette.emas,
+  shared: palette.emas,
+  sharedDeep: '#E8C97E',
+  sharedSoft: '#2A2316',
+  private: palette.platinum,
+  privateDeep: '#D8DEE7',
+  privateSoft: '#1E2228',
+  kunyit: '#F0D48A',
+  kunyitSoft: '#2A2316',
+  danger: '#EF7A6A',
+  dangerSoft: '#3A1E1A',
+  success: '#9CCB9F',
+  successSoft: '#1D2A20',
+  /** Teks/ikon di atas isian terang (emas, platinum, gading). */
+  onInk: '#15130F',
+  onInkMuted: '#5B5447',
+  dock: '#1F1C18',
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 40 };
 export const radius = { sm: 10, md: 14, lg: 22, xl: 28, pill: 999 };
 
-// Gabarito untuk angka & judul (tegas, ramah); Figtree untuk teks.
+// DM Serif Display untuk judul & angka besar (elegan, kontras tinggi); Figtree untuk teks & angka kecil.
 export const fonts = {
   regular: 'Figtree_400Regular',
   medium: 'Figtree_500Medium',
   semibold: 'Figtree_600SemiBold',
   bold: 'Figtree_700Bold',
-  extrabold: 'Gabarito_800ExtraBold',
-  display: 'Gabarito_700Bold',
-  displayHeavy: 'Gabarito_800ExtraBold',
-  displayMedium: 'Gabarito_600SemiBold',
+  extrabold: 'Figtree_700Bold',
+  display: 'DMSerifDisplay_400Regular',
+  displayHeavy: 'DMSerifDisplay_400Regular',
+  displayMedium: 'DMSerifDisplay_400Regular',
 };
 
 export const shadow = {
   card: {
-    shadowColor: palette.ink,
-    shadowOpacity: 0.07,
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
     elevation: 3,
   },
   dock: {
-    shadowColor: palette.ink,
-    shadowOpacity: 0.28,
+    shadowColor: '#000',
+    shadowOpacity: 0.6,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 10 },
     elevation: 12,

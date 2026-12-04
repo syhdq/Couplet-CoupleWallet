@@ -16,7 +16,7 @@ import type { WalletType } from '@/features/types';
 import { digitsToNumber, formatRupiah } from '@/lib/money';
 import { CATEGORIES, getCategory } from '@/parser/categories';
 import { parseQuickInput, type ParsedInput } from '@/parser/parseQuickInput';
-import { colors, fonts, radius, shadow, space, walletColor } from '@/theme/tokens';
+import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
 
 type Draft = {
   id: string;
@@ -121,7 +121,7 @@ export default function QuickAdd() {
           {drafts.map((d) => (
             <View key={d.id} style={{ gap: space.sm }}>
               <View style={styles.userBubble}>
-                <Txt color="#fff">{d.raw}</Txt>
+                <Txt color={colors.onInk}>{d.raw}</Txt>
               </View>
               <DraftCard
                 draft={d}
@@ -160,7 +160,7 @@ export default function QuickAdd() {
           />
           <Pressable onPress={() => submit()} disabled={!text.trim()} style={[styles.send, !text.trim() && { opacity: 0.35 }]}
             accessibilityLabel="Kirim">
-            <Ionicons name="arrow-up" size={22} color="#fff" />
+            <Ionicons name="arrow-up" size={22} color={colors.onInk as string} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -218,7 +218,7 @@ function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
             style={styles.noteInput}
           />
           <Pressable onPress={() => setPickCategory((v) => !v)} hitSlop={6} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <Txt variant="caption" color={cat.color}>{cat.name} ▾</Txt>
+            <Txt variant="caption" color={colors.accent}>{cat.name} ▾</Txt>
             {draft.aiLoading ? (
               <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
                 <ActivityIndicator size="small" color={colors.muted} />
@@ -241,7 +241,7 @@ function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
           {CATEGORIES.map((c) => (
             <Pressable key={c.slug}
               onPress={() => { onChange({ categorySlug: c.slug, kind: c.slug === 'pemasukan' ? 'income' : 'expense' }); setPickCategory(false); }}
-              style={[styles.catChip, c.slug === parsed.categorySlug && { borderColor: c.color, backgroundColor: c.color + '18' }]}>
+              style={[styles.catChip, c.slug === parsed.categorySlug && { borderColor: colors.accent, backgroundColor: colors.sharedSoft }]}>
               <Txt variant="caption" color={colors.ink}>{c.emoji} {c.name}</Txt>
             </Pressable>
           ))}
@@ -291,9 +291,9 @@ function DraftCard({ draft, defaultWallet, onChange, onSave, onUndo }: {
                 pressed && { transform: [{ scale: 0.97 }] },
               ]}>
               {draft.saving === w ? (
-                <ActivityIndicator color={primary ? '#fff' : c.fg} />
+                <ActivityIndicator color={primary ? colors.onInk : c.fg} />
               ) : (
-                <Txt variant="heading" style={{ fontSize: 15 }} color={primary ? '#fff' : c.fg}>
+                <Txt variant="heading" style={{ fontSize: 15 }} color={primary ? colors.onInk : c.deep}>
                   {w === 'shared' ? '💑 Bersama' : '🔒 Pribadi'}
                 </Txt>
               )}
@@ -313,13 +313,16 @@ const styles = StyleSheet.create({
   close: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   botBubble: {
     alignSelf: 'flex-start', maxWidth: '88%', backgroundColor: colors.surface, padding: space.md + 2,
-    borderRadius: radius.lg, borderBottomLeftRadius: 6, ...shadow.card,
+    borderRadius: radius.lg, borderBottomLeftRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
   },
   userBubble: {
     alignSelf: 'flex-end', maxWidth: '80%', backgroundColor: colors.ink, paddingHorizontal: space.lg,
     paddingVertical: space.md, borderRadius: radius.lg, borderBottomRightRadius: 6,
   },
-  card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: space.xl, gap: space.lg, ...shadow.card },
+  card: {
+    backgroundColor: colors.surface, borderRadius: radius.xl, padding: space.xl, gap: space.lg,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
+  },
   savedCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg, padding: space.md + 2 },
   catIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   noteInput: { fontFamily: fonts.bold, fontSize: 17, color: colors.ink, padding: 0 },
@@ -330,7 +333,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border, backgroundColor: colors.surface,
   },
   amountEdit: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  amountInput: { flex: 1, fontFamily: fonts.extrabold, fontSize: 30, color: colors.ink, padding: 0 },
+  amountInput: { flex: 1, fontFamily: fonts.display, fontSize: 34, color: colors.ink, padding: 0 },
   walletBtn: { flex: 1, height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   suggestion: {
     backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9,

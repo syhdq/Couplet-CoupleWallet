@@ -11,7 +11,7 @@ import type { Profile, Transaction, Wallet, WalletType } from '@/features/types'
 import { computeSafeToSpend, sumExpenses } from '@/lib/budget';
 import { longDateLabel } from '@/lib/dates';
 import { formatCompact, formatRupiah } from '@/lib/money';
-import { colors, fonts, radius, shadow, space } from '@/theme/tokens';
+import { colors, fonts, radius, space } from '@/theme/tokens';
 
 export default function Home() {
   const uid = useUserId();
@@ -62,7 +62,7 @@ export default function Home() {
         style={({ pressed }) => [styles.composer, pressed && { transform: [{ scale: 0.99 }] }]}>
         <Txt color={colors.muted} style={{ flex: 1 }} numberOfLines={1}>Ketik pengeluaran, misalnya “kopi 35rb”</Txt>
         <View style={styles.composerSend}>
-          <Ionicons name="arrow-up" size={20} color={colors.onInk} />
+          <Ionicons name="arrow-up" size={20} color={colors.onInk as string} />
         </View>
       </Pressable>
 
@@ -75,7 +75,7 @@ export default function Home() {
             <Txt variant="body" color={colors.inkSoft}>
               {over ? 'Hari ini sudah lewat jatah' : 'Masih aman dipakai berdua hari ini'}
             </Txt>
-            <Txt variant="hero" color={over ? colors.sharedDeep : colors.ink} adjustsFontSizeToFit numberOfLines={1}>
+            <Txt variant="hero" color={over ? colors.danger : colors.ink} adjustsFontSizeToFit numberOfLines={1}>
               {formatRupiah(Math.abs(sharedSafe.remainingToday))}
             </Txt>
             <Txt variant="caption" style={{ fontSize: 13.5 }}>
@@ -169,7 +169,7 @@ function Legend({ profile, label, amount, color }: { profile?: Profile | null; l
   return (
     <View style={styles.legendItem}>
       <View style={[styles.legendDot, { backgroundColor: color }]} />
-      <Txt variant="label">{profile?.avatar_emoji} {label} <Txt variant="label" style={{ fontFamily: fonts.display }}>{formatCompact(amount)}</Txt></Txt>
+      <Txt variant="label">{profile?.avatar_emoji} {label} <Txt variant="label" style={{ fontFamily: fonts.bold, color: colors.ink }}>{formatCompact(amount)}</Txt></Txt>
     </View>
   );
 }
@@ -179,7 +179,8 @@ const styles = StyleSheet.create({
   pair: { flexDirection: 'row' },
   composer: {
     flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface,
-    borderRadius: radius.pill, paddingLeft: space.xl, paddingRight: 6, height: 58, ...shadow.card,
+    borderRadius: radius.pill, paddingLeft: space.xl, paddingRight: 6, height: 58,
+    borderWidth: 1, borderColor: colors.border,
   },
   composerSend: {
     width: 46, height: 46, borderRadius: 23, backgroundColor: colors.shared, alignItems: 'center', justifyContent: 'center',

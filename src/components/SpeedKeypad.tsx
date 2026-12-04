@@ -143,7 +143,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
         <TextInput
           value={note}
           onChangeText={setNote}
-          placeholder="Catatan, mis. galon (opsional)"
+          placeholder="Catatan (opsional)"
           placeholderTextColor={colors.muted}
           style={styles.note}
           returnKeyType="done"

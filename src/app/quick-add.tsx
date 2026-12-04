@@ -21,6 +21,8 @@ import {
 } from '@/features/receipt';
 import type { Wallet, WalletType } from '@/features/types';
 import { dayLabel } from '@/lib/dates';
+import { useVoiceRecorder } from '@/features/useVoiceRecorder';
+import { transcribeVoice, voiceErrorMessage, MAX_VOICE_SECONDS } from '@/features/voice';
 import { isQuestion } from '@/lib/insights';
 import { digitsToNumber, formatRupiah } from '@/lib/money';
 import { matchWallet, stripWalletName } from '@/lib/walletMatch';
@@ -42,6 +44,8 @@ type Draft = {
   error: string | null;
   /** Ada kalau kalimatnya pertanyaan ("berapa total kopi bulan ini?") → dijawab Couplet AI */
   qa?: { answer?: AiAnswer; error?: string };
+  /** Dari rekaman suara: pending = sedang didengarkan AI, follow = transaksi ke-2 dst dari rekaman yang sama */
+  voice?: 'pending' | 'done' | 'follow';
   /** Ada kalau draft berasal dari foto struk */
   receipt?: { uri: string; date: string | null };
 };
@@ -49,8 +53,13 @@ type Draft = {
 type Mode = 'chat' | 'keypad';
 const MODE_KEY = 'couplet.addMode';
 
-const SUGGESTIONS = ['kopi kenangan 35rb', 'beli galon 22rb', 'makan siang 30rb', 'bensin 50rb', 'berapa total kopi bulan ini?'];
-const INCOME_SUGGESTIONS = ['gajian 8jt', 'bonus 2jt', 'jualan online 350rb', 'transfer dari ibu 500rb'];
+const EMPTY: ParsedInput = {
+  amount: null, kind: 'expense', categorySlug: 'lainnya', note: '', walletHint: null, confidence: 'low', assumedThousands: false,
+};
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const notify = (title: string, msg: string) => {
+  if (Platform.OS === 'web') window.alert(msg); else Alert.alert(title, msg);
+};
 const haptic = (kind: 'success' | 'light') => {
   if (Platform.OS === 'web') return;
   if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -138,17 +147,13 @@ export default function QuickAdd() {
     try {
       photo = await pickReceiptPhoto(source);
     } catch (e) {
-      const msg = receiptErrorMessage(e);
-      if (Platform.OS === 'web') window.alert(msg); else Alert.alert('Scan struk', msg);
+      notify('Scan struk', receiptErrorMessage(e));
       return;
     }
     if (!photo) return;
     const id = String(++seq.current);
-    const empty: ParsedInput = {
-      amount: null, kind: 'expense', categorySlug: 'lainnya', note: '', walletHint: null, confidence: 'low', assumedThousands: false,
-    };
     setDrafts((ds) => [...ds, {
-      id, raw: 'Foto struk', parsed: empty, aiLoading: true, touched: false, saving: null, saved: null, error: null,
+      id, raw: 'Foto struk', parsed: EMPTY, aiLoading: true, touched: false, saving: null, saved: null, error: null,
       walletId: params.walletId ?? null,
       receipt: { uri: photo.uri, date: null },
     }]);
@@ -186,6 +191,51 @@ export default function QuickAdd() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.scan]);
 
+  // ── Catat lewat suara ──
+  const handleVoice = async (uri: string, ms: number) => {
+    const id = String(++seq.current);
+    const label = `Rekaman ${clock(Math.max(1, Math.round(ms / 1000)))}`;
+    setDrafts((ds) => [...ds, {
+      id, raw: label, parsed: EMPTY, aiLoading: true, touched: false, saving: null, saved: null, error: null,
+      voice: 'pending', walletId: params.walletId ?? null,
+    }]);
+    try {
+      const r = await transcribeVoice(uri, extras.map((w) => w.name));
+      if (r.intent === 'question' && !incomeMode) {
+        patch(id, { raw: r.transcript, voice: 'done', qa: {} });
+        askCouplet({ mode: 'question', question: r.transcript, context: assistant.build() })
+          .then((answer) => patch(id, { aiLoading: false, qa: { answer } }))
+          .catch((e) => patch(id, { aiLoading: false, qa: { error: assistantErrorMessage(e) } }));
+        return;
+      }
+      // Tidak ada transaksi yang tertangkap AI → coba parser lokal atas transkripnya
+      const items = r.items.length ? r.items : [null];
+      const next: Draft[] = items.map((it, i) => {
+        const parsed: ParsedInput = it
+          ? { amount: it.amount, kind: it.kind, categorySlug: it.categorySlug, note: it.note, walletHint: it.walletHint,
+            confidence: it.amount ? 'high' : 'low', assumedThousands: false }
+          : parseQuickInput(r.transcript);
+        if (incomeMode && parsed.kind === 'expense') {
+          parsed.kind = 'income';
+          parsed.categorySlug = 'pemasukan';
+        }
+        const named = it ? extras.find((w) => w.name === it.wallet) ?? null : matchWallet(r.transcript, extras);
+        if (named) parsed.note = stripWalletName(parsed.note, named.name);
+        return {
+          id: i === 0 ? id : String(++seq.current), raw: r.transcript, parsed, aiLoading: false, touched: false,
+          saving: null, saved: null, error: null, walletId: named?.id ?? params.walletId ?? null, voice: i === 0 ? 'done' : 'follow',
+        };
+      });
+      setDrafts((ds) => ds.flatMap((d) => (d.id === id ? next : [d])));
+    } catch (e) {
+      patch(id, { aiLoading: false, voice: 'done', qa: { error: voiceErrorMessage(e) } });
+    }
+  };
+  const voice = useVoiceRecorder(
+    (uri, ms) => { void handleVoice(uri, ms); },
+    (e) => notify('Catat suara', voiceErrorMessage(e)),
+  );
+
   const save = (d: Draft, w: Wallet | null | undefined) => {
     if (!w || !d.parsed.amount) return;
     patch(d.id, { saving: w.id, error: null });
@@ -221,12 +271,7 @@ export default function QuickAdd() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <View>
-          <Txt variant="title">{incomeMode ? 'Catat pemasukan' : 'Catat'}</Txt>
-          <Txt variant="caption">
-            {mode === 'keypad' ? 'Ketik nominal, pilih kategori, simpan.' : 'Ketik seperti chat, simpan dengan satu ketukan.'}
-          </Txt>
-        </View>
+        <Txt variant="title">{incomeMode ? 'Catat pemasukan' : 'Catat'}</Txt>
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.close} accessibilityLabel="Tutup">
           <Ionicons name="close" size={22} color={colors.ink} />
         </Pressable>
@@ -248,27 +293,26 @@ export default function QuickAdd() {
           contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1, justifyContent: 'flex-end' }}
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
-          {incomeMode ? (
-            <BotBubble>
-              Dapat pemasukan dari mana? Tulis saja, misalnya <Text style={{ fontFamily: fonts.bold }}>“gajian 8jt”</Text>.
-            </BotBubble>
-          ) : (
-            <BotBubble>
-              Habis beli apa? Tulis saja, misalnya <Text style={{ fontFamily: fonts.bold }}>“kopi kenangan 35rb”</Text> atau{' '}
-              <Text style={{ fontFamily: fonts.bold }}>“beli galon 22rb pribadi”</Text>. Bisa juga bertanya,
-              misalnya <Text style={{ fontFamily: fonts.bold }}>“berapa total kopi bulan ini?”</Text>
-            </BotBubble>
-          )}
           {drafts.map((d) => (
             <View key={d.id} style={{ gap: space.sm }}>
-              {d.receipt ? (
+              {d.voice === 'follow' ? null : d.receipt ? (
                 <Image source={{ uri: d.receipt.uri }} style={styles.receiptThumb} accessibilityLabel="Foto struk" />
+              ) : d.voice ? (
+                <View style={[styles.userBubble, styles.voiceBubble]}>
+                  <Ionicons name="mic" size={16} color={colors.onInk as string} />
+                  <Txt color={colors.onInk} style={{ flexShrink: 1 }}>{d.voice === 'pending' ? d.raw : `“${d.raw}”`}</Txt>
+                </View>
               ) : (
                 <View style={styles.userBubble}>
                   <Txt color={colors.onInk}>{d.raw}</Txt>
                 </View>
               )}
-              {d.qa ? (
+              {d.voice === 'pending' ? (
+                <View style={[styles.botBubble, { flexDirection: 'row', alignItems: 'center', gap: space.sm }]}>
+                  <ActivityIndicator size="small" color={colors.muted} />
+                  <Txt>Sebentar, aku dengarkan dulu…</Txt>
+                </View>
+              ) : d.qa ? (
                 <BotBubble>
                   {d.qa.answer ? (
                     <>
@@ -295,17 +339,21 @@ export default function QuickAdd() {
           ))}
         </ScrollView>
 
-        {drafts.length === 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always"
-            contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm }}>
-            {(incomeMode ? INCOME_SUGGESTIONS : SUGGESTIONS).map((s) => (
-              <Pressable key={s} onPress={() => submit(s)} style={styles.suggestion}>
-                <Txt variant="label">{s}</Txt>
-              </Pressable>
-            ))}
-          </ScrollView>
-        ) : null}
-
+        {voice.active ? (
+          <View style={styles.inputBar}>
+            <Pressable onPress={voice.cancel} style={styles.camera} accessibilityRole="button" accessibilityLabel="Batalkan rekaman">
+              <Ionicons name="trash-outline" size={21} color={colors.danger as string} />
+            </Pressable>
+            <View style={[styles.input, styles.recording]} accessibilityLiveRegion="polite">
+              <View style={styles.recDot} />
+              <Txt variant="heading" style={{ fontVariant: ['tabular-nums'] }}>{clock(voice.seconds)}</Txt>
+              <Txt variant="caption" style={{ flex: 1 }} numberOfLines={1}>Merekam, maks. {clock(MAX_VOICE_SECONDS)}</Txt>
+            </View>
+            <Pressable onPress={voice.stop} style={styles.send} accessibilityRole="button" accessibilityLabel="Selesai merekam">
+              <Ionicons name="stop" size={20} color={colors.onInk as string} />
+            </Pressable>
+          </View>
+        ) : (
         <View style={styles.inputBar}>
           <Pressable onPress={askScan} style={styles.camera} accessibilityRole="button" accessibilityLabel="Scan struk">
             <Ionicons name="camera-outline" size={22} color={colors.accent as string} />
@@ -313,7 +361,7 @@ export default function QuickAdd() {
           <TextInput
             value={text}
             onChangeText={setText}
-            placeholder="mis. kopi kenangan 35rb"
+            placeholder={incomeMode ? 'Catat pemasukan' : 'Catat pengeluaran'}
             placeholderTextColor={colors.muted}
             style={styles.input}
             autoFocus
@@ -322,11 +370,18 @@ export default function QuickAdd() {
             onSubmitEditing={() => submit()}
             autoCorrect={false}
           />
-          <Pressable onPress={() => submit()} disabled={!text.trim()} style={[styles.send, !text.trim() && { opacity: 0.35 }]}
-            accessibilityLabel="Kirim">
-            <Ionicons name="arrow-up" size={22} color={colors.onInk as string} />
-          </Pressable>
+          {text.trim() ? (
+            <Pressable onPress={() => submit()} style={styles.send} accessibilityRole="button" accessibilityLabel="Kirim">
+              <Ionicons name="arrow-up" size={22} color={colors.onInk as string} />
+            </Pressable>
+          ) : (
+            <Pressable onPress={voice.start} disabled={voice.starting} style={[styles.send, voice.starting && { opacity: 0.5 }]}
+              accessibilityRole="button" accessibilityLabel="Catat lewat suara">
+              <Ionicons name="mic" size={22} color={colors.onInk as string} />
+            </Pressable>
+          )}
         </View>
+        )}
       </KeyboardAvoidingView>
       )}
     </SafeAreaView>
@@ -517,10 +572,9 @@ const styles = StyleSheet.create({
   amountEdit: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   amountInput: { flex: 1, fontFamily: fonts.display, fontSize: 34, color: colors.ink, padding: 0 },
   walletBtn: { flex: 1, height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  suggestion: {
-    backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9,
-    borderWidth: 1, borderColor: colors.border,
-  },
+  voiceBubble: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  recording: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderColor: colors.danger },
+  recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
   inputBar: {
     flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg,
     paddingVertical: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border,

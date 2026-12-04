@@ -37,7 +37,7 @@ npx supabase link --project-ref mvarkdkvxlfxmssfgtfb
 npx supabase db push
 ```
 
-### c. Deploy AI: parser kalimat, scan struk & asisten (Gemini)
+### c. Deploy AI: parser kalimat, scan struk, catat suara & asisten (Gemini)
 Ambil API key di Google AI Studio, lalu (butuh `login` + `link` dari Opsi B):
 ```bash
 npx supabase functions deploy parse-expense
@@ -49,13 +49,17 @@ npx supabase functions deploy scan-receipt
 npx supabase functions deploy ask-couplet
 ```
 ```bash
+npx supabase functions deploy voice-expense
+```
+```bash
 npx supabase secrets set GEMINI_API_KEY=isi_key_kamu_di_sini
 ```
 Opsional ganti model: `npx supabase secrets set GEMINI_MODEL=gemini-3.8-flash`
 
 > Tanpa langkah c pun app tetap jalan: parser lokal menangani kalimat umum ("kopi 35rb", "galon 22rb"), AI hanya dipanggil untuk kalimat yang ambigu. Scan struk butuh `scan-receipt` + `GEMINI_API_KEY`; foto struk hanya dikirim ke Gemini untuk dibaca, tidak disimpan.
 > Asisten (`ask-couplet`) hanya menerima ringkasan angka yang dihitung di HP dari data yang boleh dilihat penggunanya, bukan isi database.
-> Batas pemakaian AI: 200 per orang per hari; scan struk dihitung 3, ringkasan bulanan 2, pertanyaan 1.
+> Catat suara (`voice-expense`): rekaman maks. 30 detik dikirim ke Gemini untuk ditranskrip, tidak disimpan.
+> Batas pemakaian AI: 200 per orang per hari; scan struk dihitung 3, catat suara 2, ringkasan bulanan 2, pertanyaan 1.
 
 ---
 
@@ -82,18 +86,19 @@ Lalu tekan **`i`** (iOS Simulator) atau **`a`** (Android Emulator). Expo Go akan
 
 ## 3. Cara pakai singkat
 
-- **Tombol + / “Catat cepat”** → ketik seperti chat: `kopi kenangan 35rb`, `beli galon 22rb`, `bensin 50rb pribadi`, `gajian 8jt`.
+- **Tombol + / “Catat cepat”** → ketik catatan seperti chat: `kopi kenangan 35rb`, `beli galon 22rb`, `bensin 50rb pribadi`, `gajian 8jt`.
+- **Catat suara** → kolom ketik kosong, ketuk 🎙️, bicara (mis. "bensin lima puluh ribu sama kopi dua lima pakai gopay"), ketuk ■. AI memecahnya jadi satu kartu per transaksi. Maks. 30 detik; ikon tong sampah membatalkan. Perlu izin mikrofon.
   Nominal yang dikenali: `35rb`, `35k`, `35 ribu`, `1,5jt`, `Rp35.000`, `goceng`, `ceban`, `1jt 250rb`.
 - Kartu konfirmasi → **1 tap** di **💑 Bersama** atau **🔒 Pribadi**. Ketuk emoji untuk ganti kategori, ketuk nominal untuk ubah.
 - **Keypad** (tombol 🔢 Keypad di layar Catat, atau tekan lama **+ Catat** di dock) → ketik nominal, bisa dihitung (`70000 ÷ 2`), tombol `000`, pilih kategori, 1 tap simpan. Tombol "Hari ini/Kemarin" untuk transaksi kemarin. Layar Catat mengingat mode terakhir.
 - **Scan struk** (ikon kamera di layar Catat, atau aksi cepat di Beranda) → foto struk, nama toko + total + tanggal + kategori terisi otomatis, tinggal 1 tap.
-- **Beranda** → kartu dompet bertumpuk: geser kartu atau ketuk kartu belakang untuk ganti dompet. Jatah Aman Hari Ini = (budget − terpakai sebelum hari ini) ÷ sisa hari, dikurangi pengeluaran hari ini.
+- **Beranda** → kartu dompet bertumpuk: Bersama, Pribadi, lalu dompet lain (GoPay, DANA, …). Geser kartu, ketuk kartu yang mengintip, atau ketuk titik di bawahnya untuk ganti. Aksi cepat & daftar Terbaru mengikuti kartu di depan. Jatah Aman Hari Ini = (budget − terpakai sebelum hari ini) ÷ sisa hari, dikurangi pengeluaran hari ini.
 - **Transaksi** → filter Semua / Bersama / Pribadi per bulan. Tekan lama untuk hapus (hanya transaksi yang kamu catat).
 - **Kalender keuangan** (ikon kalender di Transaksi) → tanggal makin emas = makin boros, daftar 3 hari paling boros, ketuk tanggal untuk lihat isinya.
-- **Dompet lain** (Beranda, di bawah aksi cepat) → tambah GoPay, OVO, DANA, ShopeePay, LinkAja, rekening bank, atau tunai, dengan saldo awal. Pilih *Hanya aku* (privat) atau *Kami berdua*. Ketuk kartunya untuk lihat saldo, riwayat, **Pindah saldo** (top up / tarik, tidak dihitung pengeluaran), atau samakan saldo.
+- **Dompet lain** (tombol **+ Dompet** di bawah kartu Beranda) → tambah GoPay, OVO, DANA, ShopeePay, LinkAja, rekening bank, atau tunai, dengan saldo awal. Pilih *Hanya aku* (privat) atau *Kami berdua*. Dompetnya jadi kartu di tumpukan; ketuk kartu depannya untuk lihat saldo, riwayat, **Pindah saldo** (top up / tarik, tidak dihitung pengeluaran), atau samakan saldo.
 - Saat mencatat, sebut dompetnya di kalimat: `martabak 45rb pakai gopay` → otomatis ke GoPay. Atau pilih di baris *Atau pakai* di bawah tombol Bersama/Pribadi.
 - **Rencana** (tab) → **Tagihan rutin**: listrik, internet, cicilan; diingatkan di Beranda menjelang jatuh tempo, bayar 1 tap, atau *Catat otomatis*. **Tabungan**: target bersama/pribadi dengan progres dan saran setoran per bulan.
-- **Laporan** (tab) → pengeluaran per kategori, dibanding bulan lalu di tanggal yang sama, tren 3 bulan, siapa bayar berapa, transaksi terbesar. **Couplet AI**: ringkasan bulan ini dan tanya-jawab.
+- **Laporan** (tab) → diagram donat pengeluaran per kategori (ketuk irisan atau barisnya untuk melihat detail; kategori kecil digabung jadi *Kategori lain*), dibanding bulan lalu di tanggal yang sama, tren 3 bulan, siapa bayar berapa, transaksi terbesar. **Couplet AI**: ringkasan bulan ini dan tanya-jawab.
 - Bertanya juga bisa langsung di layar Catat: `berapa total kopi bulan ini?`, `bulan ini paling boros di mana?`
 - **Avatar di kanan atas** → Pengaturan: budget bulanan, profil, tombol dompet utama, kode undangan.
 
@@ -105,6 +110,7 @@ Lalu tekan **`i`** (iOS Simulator) atau **`a`** (Android Emulator). Expo Go akan
 - **"ConfigError: package.json does not exist"** → Terminal belum di folder proyek: `cd ~/couplet` dulu.
 - **"Fitur ini butuh pembaruan database Fase 3"** → jalankan `npx supabase db push`, atau file `20261205000006_phase3.sql` di SQL Editor.
 - **"Asisten AI belum aktif"** → `npx supabase functions deploy ask-couplet` (dan `GEMINI_API_KEY` sudah di-set).
+- **"Catat suara belum aktif"** → `npx supabase functions deploy voice-expense`. Kalau izin mikrofon pernah ditolak, aktifkan lagi di Pengaturan HP → Expo Go/Couplet → Mikrofon.
 - **"permission denied for table ..."** → migration `20261203000005_explicit_grants.sql` belum dijalankan.
 - **"Gagal memuat data"** → baca baris *Detail* di layar. Umumnya migration belum dijalankan semua (lihat langkah 1b).
 
@@ -127,7 +133,7 @@ src/app/            layar (Expo Router): (auth) · (onboarding) · (tabs: berand
 src/features/       data (TanStack Query + Supabase), sesi, AI, asisten, realtime
 src/parser/         parser kalimat lokal + kamus kategori
 src/lib/            supabase client, budget/Safe-to-Spend, laporan & konteks AI, tagihan, format Rupiah & tanggal
-supabase/           migrations (skema + RLS), Edge Function parse-expense, scan-receipt & ask-couplet, uji RLS
+supabase/           migrations (skema + RLS), Edge Function parse-expense, scan-receipt, voice-expense & ask-couplet, uji RLS
 ```
 
 ## Keamanan

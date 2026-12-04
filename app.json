@@ -43,6 +43,13 @@
           "photosPermission": "Couplet membuka galeri untuk memilih foto struk belanja.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Couplet memakai mikrofon untuk mencatat pengeluaran lewat suara.",
+          "enableBackgroundPlayback": false
+        }
       ]
     ],
     "experiments": {

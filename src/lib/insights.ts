@@ -38,6 +38,24 @@ export function categoryBreakdown(cur: ReportTx[], prev: ReportTx[] = []): Categ
     .sort((a, b) => b.total - a.total);
 }
 
+export const OTHER_GROUP = '__other';
+export type CategoryGroup = CategoryRow & { slugs: string[] };
+
+/**
+ * Untuk diagram donat: paling banyak `max` irisan. Kalau kategorinya lebih banyak,
+ * ambil `max - 1` terbesar dan gabungkan sisanya jadi satu irisan "kategori lain".
+ */
+export function categoryGroups(rows: CategoryRow[], max = 6): CategoryGroup[] {
+  if (rows.length <= max) return rows.map((r) => ({ ...r, slugs: [r.slug] }));
+  const head = rows.slice(0, max - 1).map((r) => ({ ...r, slugs: [r.slug] }));
+  const tail = rows.slice(max - 1);
+  const other = tail.reduce<CategoryGroup>(
+    (o, r) => ({ ...o, total: o.total + r.total, count: o.count + r.count, share: o.share + r.share, prev: o.prev + r.prev, slugs: [...o.slugs, r.slug] }),
+    { slug: OTHER_GROUP, total: 0, count: 0, share: 0, prev: 0, slugs: [] },
+  );
+  return [...head, other];
+}
+
 /** Perubahan persen; null kalau bulan lalu kosong. */
 export function percentChange(now: number, before: number): number | null {
   if (before <= 0) return null;

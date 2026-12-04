@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.ask-couplet]
 verify_jwt = false
+
+[functions.voice-expense]
+verify_jwt = false

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { DonutChart } from '@/components/DonutChart';
 import { Pills, Screen, SectionTitle, Txt } from '@/components/ui';
 import { askCouplet, assistantErrorMessage, useAssistantContext, type AiAnswer, type Scope } from '@/features/assistant';
 import { monthKey, spaceOf, useCouple, useMonthTransactions, useWallets, walletLabel } from '@/features/data';
@@ -10,7 +11,7 @@ import { useUserId } from '@/features/session';
 import { isSpending } from '@/lib/budget';
 import { addMonths, isSameMonth, monthName } from '@/lib/dates';
 import {
-  biggest, categoryBreakdown, percentChange, sameDayCutoff, totalEarned, totalSpent,
+  biggest, categoryBreakdown, categoryGroups, OTHER_GROUP, percentChange, sameDayCutoff, totalEarned, totalSpent,
 } from '@/lib/insights';
 import { formatCompact, formatRupiah } from '@/lib/money';
 import { getCategory } from '@/parser/categories';
@@ -44,7 +45,14 @@ export default function Report() {
   const change = percentChange(spent, prevSpent);
   const days = isCurrent ? now.getDate() : new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const rows = categoryBreakdown(txs, prevFair);
-  const maxRow = rows[0]?.total ?? 0;
+  const groups = categoryGroups(rows, SLICE_COLORS.length);
+  const [picked, setPicked] = useState<string | null>(null);
+  const sel = groups.find((g) => g.slug === picked) ?? null;
+  const groupInfo = (slug: string, i: number) => {
+    if (slug === OTHER_GROUP) return { emoji: '•••', name: 'Kategori lain', color: OTHER_COLOR };
+    const cat = getCategory(slug);
+    return { emoji: cat.emoji, name: cat.name, color: SLICE_COLORS[i] };
+  };
   const top = biggest(txs, 5);
 
   // Siapa membayar berapa di dompet bersama
@@ -122,31 +130,61 @@ export default function Report() {
       {cur.isLoading ? <Txt color={colors.muted}>Memuat…</Txt> : rows.length === 0 ? (
         <Txt variant="caption">Belum ada pengeluaran di bulan ini.</Txt>
       ) : (
-        <View style={{ gap: space.md }}>
-          {rows.map((r) => {
-            const cat = getCategory(r.slug);
-            const delta = percentChange(r.total, r.prev);
-            return (
-              <View key={r.slug} style={{ gap: 6 }} accessible
-                accessibilityLabel={`${cat.name}, ${formatRupiah(r.total)}, ${Math.round(r.share * 100)} persen`}>
-                <View style={styles.rowBetween}>
-                  <Txt variant="heading" style={{ flex: 1 }} numberOfLines={1}>{cat.emoji}  {cat.name}</Txt>
-                  <Txt variant="amount">{formatRupiah(r.total)}</Txt>
-                </View>
-                <View style={styles.barTrack}>
-                  <View style={[styles.bar, { width: `${Math.max(2, (r.total / maxRow) * 100)}%` }]} />
-                </View>
-                <View style={styles.rowBetween}>
-                  <Txt variant="caption">{Math.round(r.share * 100)}% dari total, {r.count} transaksi</Txt>
-                  {delta !== null && Math.abs(delta) >= 10 ? (
-                    <Txt variant="caption" color={delta > 0 ? colors.danger : colors.success}>
-                      {delta > 0 ? '▲' : '▼'} {Math.abs(delta)}%
+        <View style={styles.donutCard}>
+          <View style={{ alignItems: 'center' }}
+            accessible accessibilityLabel={`Diagram pengeluaran per kategori. ${groups.map((g, i) =>
+              `${groupInfo(g.slug, i).name} ${Math.round(g.share * 100)} persen`).join(', ')}`}>
+            <DonutChart
+              selected={sel?.slug ?? null}
+              onSelect={setPicked}
+              segments={groups.map((g, i) => ({ key: g.slug, value: g.total, color: groupInfo(g.slug, i).color, label: groupInfo(g.slug, i).name }))}>
+              {sel ? (
+                <>
+                  <Text style={{ fontSize: 22 }}>{groupInfo(sel.slug, groups.indexOf(sel)).emoji}</Text>
+                  <Txt variant="caption" numberOfLines={1}>{groupInfo(sel.slug, groups.indexOf(sel)).name}</Txt>
+                  <Txt variant="heading" numberOfLines={1} adjustsFontSizeToFit>{formatCompact(sel.total)}</Txt>
+                  <Txt variant="caption">{Math.round(sel.share * 100)}%</Txt>
+                </>
+              ) : (
+                <>
+                  <Txt variant="caption">Total</Txt>
+                  <Txt variant="heading" numberOfLines={1} adjustsFontSizeToFit>{formatCompact(spent)}</Txt>
+                  <Txt variant="caption">{groups.reduce((n, g) => n + g.count, 0)} transaksi</Txt>
+                </>
+              )}
+            </DonutChart>
+          </View>
+
+          <View>
+            {groups.map((g, i) => {
+              const info = groupInfo(g.slug, i);
+              const delta = percentChange(g.total, g.prev);
+              const on = sel?.slug === g.slug;
+              return (
+                <Pressable key={g.slug} onPress={() => setPicked(on ? null : g.slug)}
+                  accessibilityRole="button" accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${info.name}, ${formatRupiah(g.total)}, ${Math.round(g.share * 100)} persen, ${g.count} transaksi`}
+                  style={[styles.legendRow, on && { backgroundColor: colors.surfaceAlt }, sel && !on && { opacity: 0.55 }]}>
+                  <View style={[styles.swatch, { backgroundColor: info.color }]} />
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Txt variant="heading" numberOfLines={1}>{info.emoji === '•••' ? '' : `${info.emoji}  `}{info.name}</Txt>
+                    <Txt variant="caption" numberOfLines={1}>
+                      {g.count} transaksi
+                      {delta !== null && Math.abs(delta) >= 10 ? (
+                        <Txt variant="caption" color={delta > 0 ? colors.danger : colors.success}>
+                          {'  '}{delta > 0 ? '▲' : '▼'} {Math.abs(delta)}%
+                        </Txt>
+                      ) : g.prev === 0 && prevSpent > 0 ? '  · baru bulan ini' : ''}
                     </Txt>
-                  ) : r.prev === 0 && prevSpent > 0 ? <Txt variant="caption">baru bulan ini</Txt> : null}
-                </View>
-              </View>
-            );
-          })}
+                  </View>
+                  <View style={{ alignItems: 'flex-end', gap: 1 }}>
+                    <Txt variant="amount">{formatRupiah(g.total)}</Txt>
+                    <Txt variant="caption">{Math.round(g.share * 100)}%</Txt>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       )}
 
@@ -334,7 +372,17 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
   );
 }
 
+/** Warna irisan donat: palet kategorikal tervalidasi untuk latar gelap (aman buta warna), urutan tetap. */
+const SLICE_COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23'];
+const OTHER_COLOR = '#5E584D';
+
 const styles = StyleSheet.create({
+  donutCard: {
+    gap: space.lg, backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: space.lg,
+    paddingHorizontal: space.sm, borderWidth: 1, borderColor: colors.border,
+  },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10, paddingHorizontal: space.sm, borderRadius: radius.md },
+  swatch: { width: 12, height: 12, borderRadius: 4 },
   monthRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   arrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   changeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -343,9 +391,6 @@ const styles = StyleSheet.create({
     flex: 1, gap: 2, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surface,
     borderWidth: 1, borderColor: colors.border,
   },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
-  barTrack: { height: 8, borderRadius: radius.pill, backgroundColor: colors.track, overflow: 'hidden' },
-  bar: { height: '100%', borderRadius: 4, backgroundColor: colors.accent },
   trend: {
     flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', height: 170, paddingTop: space.md,
     borderBottomWidth: 1, borderBottomColor: colors.border,

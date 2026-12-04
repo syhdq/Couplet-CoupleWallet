@@ -35,6 +35,7 @@ couplet/
 │   ├── functions/parse-expense/     # Edge Function: kalimat → transaksi
 │   ├── functions/scan-receipt/      # Edge Function: foto struk → transaksi (gambar tidak disimpan)
 │   ├── functions/ask-couplet/       # Edge Function: ringkasan bulanan & tanya-jawab (input = ringkasan angka)
+│   ├── functions/voice-expense/     # Edge Function: rekaman suara → transkrip + transaksi (audio tidak disimpan)
 │   └── tests/                       # uji privasi RLS (22 skenario) + runner
 ├── docs/ARCHITECTURE.md
 └── .env.example                     # EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_KEY
@@ -147,3 +148,10 @@ Fase 1: **email + password** (paling mudah dites di simulator, tanpa deep link/S
 7. ✅ Couplet AI (`ask-couplet`): ringkasan bulanan + tanya-jawab, juga dari kotak Catat. HP mengirim ringkasan angka
    (`buildAiContext`, tanpa id) dari data yang sudah disaring RLS; tidak ada data pasangan yang privat ikut terkirim.
 8. ✅ Uji privasi Fase 3: `supabase/tests/rls_phase3_test.sql` (dompet, saldo, transfer, tabungan, tagihan, orang asing, anon).
+
+### Pembaruan setelah Fase 3
+- Layar Catat tanpa contoh isian; tombol 🎙️ merekam suara (expo-audio, maks. 30 detik: WAV 16 kHz di iOS, AAC di Android)
+  → `voice-expense` → satu kartu konfirmasi per transaksi, atau dijawab Couplet AI kalau isinya pertanyaan.
+- Beranda: dompet tambahan menjadi kartu di tumpukan yang sama (kartu lebih kecil, 172 px); aksi cepat & Terbaru mengikuti kartu depan.
+- Laporan: diagram donat per kategori (react-native-svg), maks. 6 irisan, sisanya digabung "Kategori lain";
+  palet kategorikal tervalidasi untuk latar gelap (aman buta warna).

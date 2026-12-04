@@ -4,7 +4,7 @@ import { daysUntil, dueLabel, firstDue, monthlyNeeded, nextDue } from './bills';
 import { computeSafeToSpend, sumExpenses } from './budget';
 import { dailyExpenseTotals } from './calendar';
 import {
-  buildAiContext, categoryBreakdown, isQuestion, percentChange, sameDayCutoff, totalEarned, totalSpent, type ReportTx,
+  buildAiContext, categoryBreakdown, categoryGroups, OTHER_GROUP, isQuestion, percentChange, sameDayCutoff, totalEarned, totalSpent, type ReportTx,
 } from './insights';
 import { matchWallet, stripWalletName } from './walletMatch';
 
@@ -120,5 +120,20 @@ describe('laporan', () => {
     expect(ctx.bulan_ini?.sering_dibeli[0]).toEqual({ catatan: 'kopi', kali: 2, total: 45000 });
     expect(ctx.bulan_sebelumnya_sampai_tanggal_yang_sama?.pengeluaran).toBe(90000);
     expect(JSON.stringify(ctx)).not.toContain('w1');
+  });
+});
+
+describe('categoryGroups', () => {
+  const row = (slug: string, total: number) => ({ slug, total, count: 1, share: total / 100, prev: 0 });
+  it('tetap apa adanya bila kategori ≤ max', () => {
+    const g = categoryGroups([row('makan', 60), row('kopi', 40)], 6);
+    expect(g.map((x) => x.slug)).toEqual(['makan', 'kopi']);
+  });
+  it('menggabungkan ekor jadi satu irisan', () => {
+    const rows = [row('a', 30), row('b', 20), row('c', 15), row('d', 12), row('e', 10), row('f', 8), row('g', 5)];
+    const g = categoryGroups(rows, 6);
+    expect(g).toHaveLength(6);
+    expect(g[5]).toMatchObject({ slug: OTHER_GROUP, total: 13, count: 2, slugs: ['f', 'g'] });
+    expect(g[5].share).toBeCloseTo(0.13);
   });
 });

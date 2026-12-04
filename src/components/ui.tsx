@@ -1,25 +1,28 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ReactNode } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 
-import { colors, DOCK_GAP, DOCK_HEIGHT, fonts, radius, shadow, space } from '@/theme/tokens';
+import { colors, DOCK_GAP, DOCK_HEIGHT, edge, fonts, radius, shadow, space } from '@/theme/tokens';
+
+const GRAIN = require('../../assets/images/grain.png');
 
 // ───────────────────────── Text ─────────────────────────
-// Skala ~1.25: 12 · 13 · 15 · 17 · 22 · 28 · 44 · 56
+// Skala ~1.25: 12 · 13 · 15 · 16 · 20 · 28 · 40 · 52. Inter dirapatkan makin besar ukurannya.
 const variants = {
-  hero: { fontFamily: fonts.displayHeavy, fontSize: 58, lineHeight: 64, letterSpacing: -1, color: colors.ink },
-  display: { fontFamily: fonts.displayHeavy, fontSize: 40, lineHeight: 46, letterSpacing: -0.5, color: colors.ink },
-  title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.3, color: colors.ink },
-  subtitle: { fontFamily: fonts.display, fontSize: 22, lineHeight: 27, color: colors.ink },
-  heading: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 21, color: colors.ink },
-  body: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.ink },
-  label: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, color: colors.inkSoft },
-  caption: { fontFamily: fonts.medium, fontSize: 12.5, lineHeight: 17, color: colors.muted },
-  amount: { fontFamily: fonts.semibold, fontSize: 15.5, lineHeight: 20, color: colors.ink, fontVariant: ['tabular-nums'] },
+  hero: { fontFamily: fonts.displayHeavy, fontSize: 52, lineHeight: 60, letterSpacing: -2, color: colors.ink },
+  display: { fontFamily: fonts.displayHeavy, fontSize: 38, lineHeight: 46, letterSpacing: -1.3, color: colors.ink },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.8, color: colors.ink },
+  subtitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26, letterSpacing: -0.4, color: colors.ink },
+  heading: { fontFamily: fonts.semibold, fontSize: 15.5, lineHeight: 21, letterSpacing: -0.15, color: colors.ink },
+  body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: colors.ink },
+  label: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colors.inkSoft },
+  caption: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 17, color: colors.muted },
+  amount: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, letterSpacing: -0.2, color: colors.ink, fontVariant: ['tabular-nums'] },
 } satisfies Record<string, TextStyle>;
 
 export type TxtVariant = keyof typeof variants;
@@ -47,6 +50,7 @@ export function Screen({
   const bottom = withDock ? dockSpace : insets.bottom + space.xxl;
   return (
     <SafeAreaView edges={edges} style={styles.screen}>
+      <Grain />
       {scroll ? (
         <ScrollView
           contentContainerStyle={[styles.screenContent, { paddingBottom: bottom }, contentStyle]}
@@ -59,6 +63,11 @@ export function Screen({
       )}
     </SafeAreaView>
   );
+}
+
+/** Tekstur butiran halus di latar, seperti permukaan matte di referensi. */
+export function Grain() {
+  return <Image source={GRAIN} resizeMode="repeat" style={styles.grain} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />;
 }
 
 // ───────────────────────── Surfaces ─────────────────────
@@ -91,13 +100,17 @@ type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
 };
 
 export function Button({ title, variant = 'primary', loading, icon, style, color, disabled, ...rest }: ButtonProps) {
+  // Utama tanpa warna khusus: tombol biru baja bergradasi dengan tepi bercahaya
+  const glossy = variant === 'primary' && !color;
   const bg = {
-    primary: color ?? colors.accent,
+    primary: color ?? colors.primary,
     secondary: colors.surface,
     ghost: 'transparent',
     danger: colors.dangerSoft,
   }[variant];
-  const fg = { primary: colors.onInk, secondary: colors.ink, ghost: colors.inkSoft, danger: colors.danger }[variant];
+  const fg = {
+    primary: glossy ? colors.onPrimary : colors.onInk, secondary: colors.ink, ghost: colors.inkSoft, danger: colors.danger,
+  }[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -105,11 +118,17 @@ export function Button({ title, variant = 'primary', loading, icon, style, color
       style={({ pressed }) => [
         styles.button,
         { backgroundColor: bg, opacity: disabled ? 0.4 : 1 },
+        variant === 'primary' && styles.buttonRaised,
+        glossy && styles.buttonGlossy,
         variant === 'secondary' && styles.buttonOutline,
-        pressed && { transform: [{ scale: 0.97 }], opacity: 0.9 },
+        pressed && { transform: [{ scale: 0.97 }], opacity: 0.92 },
         style,
       ]}
       {...rest}>
+      {glossy ? (
+        <LinearGradient pointerEvents="none" colors={[colors.primaryTop, colors.primary]}
+          style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} />
+      ) : null}
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : (
@@ -131,11 +150,15 @@ export function BackButton({ onPress }: { onPress: () => void }) {
 }
 
 // ───────────────────────── Field ────────────────────────
-export function Field({ label, hint, style, ...rest }: TextInputProps & { label?: string; hint?: string }) {
+export function Field({ label, hint, style, onFocus, onBlur, ...rest }: TextInputProps & { label?: string; hint?: string }) {
+  // Kolom aktif: cincin fokus biru yang lembut dan selalu terlihat
+  const [focus, setFocus] = useState(false);
   return (
     <View style={{ gap: space.sm }}>
       {label ? <Txt variant="label">{label}</Txt> : null}
-      <TextInput placeholderTextColor={colors.muted} style={[styles.field, style]} {...rest} />
+      <TextInput placeholderTextColor={colors.muted} style={[styles.field, focus && styles.fieldFocus, style]}
+        onFocus={(e) => { setFocus(true); onFocus?.(e); }}
+        onBlur={(e) => { setFocus(false); onBlur?.(e); }} {...rest} />
       {hint ? <Txt variant="caption">{hint}</Txt> : null}
     </View>
   );
@@ -168,15 +191,17 @@ export function Pills<T extends string>({
     <View style={styles.pills}>
       {options.map((o) => {
         const active = o.value === value;
-        const tint = o.tint ?? colors.ink;
+        // Tanpa warna khusus: pil aktif biru baja (teks putih); dengan warna: isian terang (teks gelap)
+        const tint = o.tint ?? colors.primary;
         return (
           <Pressable
             key={o.value}
             onPress={() => onChange(o.value)}
-            style={[styles.pill, active ? { backgroundColor: tint, borderColor: tint } : null]}
+            style={[styles.pill, active ? [{ backgroundColor: tint }, styles.pillOn, !o.tint && { borderColor: colors.primaryEdge }] : null]}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}>
-            <Txt variant="label" color={active ? colors.onInk : colors.inkSoft}>{o.label}</Txt>
+            <Txt variant="label" color={active ? (o.tint ? colors.onInk : colors.onPrimary) : colors.inkSoft}
+              style={active ? { fontFamily: fonts.semibold } : null}>{o.label}</Txt>
           </Pressable>
         );
       })}
@@ -213,29 +238,40 @@ export function ErrorText({ children }: { children?: string | null }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  grain: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0.5 },
   screenContent: { paddingHorizontal: space.xl, paddingTop: space.lg, gap: space.lg },
   card: {
-    backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
+    backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, ...edge, ...shadow.soft,
   },
   sectionTitle: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: space.sm },
   button: {
-    height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center',
+    height: 54, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: space.xxl, flexDirection: 'row',
   },
-  buttonOutline: { borderWidth: 1, borderColor: colors.border },
+  buttonRaised: { ...edge, ...shadow.soft },
+  buttonGlossy: {
+    borderWidth: 1.5, borderColor: colors.primaryEdge,
+    shadowColor: colors.accent, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4,
+  },
+  buttonOutline: { ...edge },
   field: {
-    height: 54, borderRadius: radius.md, backgroundColor: colors.surface, paddingHorizontal: space.lg,
-    fontFamily: fonts.medium, fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.border,
+    height: 52, borderRadius: radius.md, backgroundColor: colors.inset, paddingHorizontal: space.lg,
+    fontFamily: fonts.regular, fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.border,
+    borderTopColor: 'rgba(0,0,0,0.35)',
+  },
+  fieldFocus: {
+    borderColor: colors.accent, borderTopColor: colors.accent,
+    shadowColor: colors.accent, shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 0 },
   },
   pills: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
   pill: {
     height: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, justifyContent: 'center',
-    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
+    backgroundColor: colors.surface, ...edge,
   },
+  pillOn: { borderColor: 'transparent', ...shadow.soft },
   back: {
     width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
-    ...shadow.card,
+    ...edge, ...shadow.soft,
   },
   error: { backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: space.md },
 });

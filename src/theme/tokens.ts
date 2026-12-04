@@ -1,72 +1,78 @@
-// Couplet — "Hitam & Emas"
-// Latar hitam hangat (bukan hitam pekat), emas untuk dompet bersama,
-// platinum untuk dompet pribadi. Teks gading supaya tidak menyilaukan.
+// Couplet — "Slate & Krem"
+// Latar slate-navy bertekstur halus, permukaan baja yang timbul (bayangan dalam + luar),
+// biru baja untuk aksi, krem hangat untuk dompet bersama dan sorotan pilihan.
 export const palette = {
-  arang: '#100F0D',     // latar
-  gading: '#F3EDE1',    // teks utama
-  emas: '#D4AF61',      // Dompet Bersama + aksen utama
-  platinum: '#B9C2CF',  // Dompet Pribadi
-  pasir: '#8F8778',     // teks sekunder
+  slate: '#1C252F',     // latar
+  salju: '#E9EEF3',     // teks utama
+  krem: '#E3CB92',      // Dompet Bersama + sorotan
+  baja: '#A9C1DB',      // Dompet Pribadi
+  kabut: '#8E9BA8',     // teks sekunder
+  biru: '#8DB9EC',      // aksen interaktif
 };
 
 export const colors = {
-  bg: palette.arang,
-  surface: '#1A1815',
-  surfaceAlt: '#24211C',
-  ink: palette.gading,
-  inkSoft: '#CFC6B4',
-  muted: palette.pasir,
-  border: '#332E26',
-  track: '#2A261F',
-  accent: palette.emas,
-  shared: palette.emas,
-  sharedDeep: '#E8C97E',
-  sharedSoft: '#2A2316',
-  private: palette.platinum,
-  privateDeep: '#D8DEE7',
-  privateSoft: '#1E2228',
-  kunyit: '#F0D48A',
-  kunyitSoft: '#2A2316',
-  danger: '#EF7A6A',
-  dangerSoft: '#3A1E1A',
-  success: '#9CCB9F',
-  successSoft: '#1D2A20',
-  /** Teks/ikon di atas isian terang (emas, platinum, gading). */
-  onInk: '#15130F',
-  onInkMuted: '#5B5447',
-  dock: '#1F1C18',
+  bg: palette.slate,
+  surface: '#26313D',
+  surfaceAlt: '#303C49',
+  /** Isian kolom input: sedikit lebih gelap dari permukaan, terasa "masuk". */
+  inset: '#1F2833',
+  ink: palette.salju,
+  inkSoft: '#C2CCD6',
+  muted: palette.kabut,
+  border: '#3B4856',
+  track: '#2B3642',
+  accent: palette.biru,
+  /** Tombol utama: gradasi biru baja dengan teks putih. */
+  primary: '#4E77AC',
+  primaryTop: '#678FC6',
+  primaryEdge: 'rgba(160,200,245,0.55)',
+  onPrimary: '#F4F8FC',
+  shared: palette.krem,
+  sharedDeep: '#EEDDB2',
+  sharedSoft: '#3A3628',
+  private: palette.baja,
+  privateDeep: '#D3E0EE',
+  privateSoft: '#26364A',
+  kunyit: '#F0DDAA',
+  kunyitSoft: '#383325',
+  danger: '#F2907F',
+  dangerSoft: '#40282A',
+  success: '#93D4AE',
+  successSoft: '#213B33',
+  /** Teks/ikon di atas isian terang (krem, baja, salju). */
+  onInk: '#0E1620',
+  onInkMuted: '#4B5867',
+  dock: '#25303C',
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 40 };
-export const radius = { sm: 10, md: 14, lg: 22, xl: 28, pill: 999 };
+export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, pill: 999 };
 
-// DM Serif Display untuk judul & angka besar (elegan, kontras tinggi); Figtree untuk teks & angka kecil.
+// Inter untuk semuanya: judul & angka besar pakai Bold dengan jarak huruf dirapatkan.
 export const fonts = {
-  regular: 'Figtree_400Regular',
-  medium: 'Figtree_500Medium',
-  semibold: 'Figtree_600SemiBold',
-  bold: 'Figtree_700Bold',
-  extrabold: 'Figtree_700Bold',
-  display: 'DMSerifDisplay_400Regular',
-  displayHeavy: 'DMSerifDisplay_400Regular',
-  displayMedium: 'DMSerifDisplay_400Regular',
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
+  extrabold: 'Inter_800ExtraBold',
+  display: 'Inter_700Bold',
+  displayHeavy: 'Inter_700Bold',
+  displayMedium: 'Inter_600SemiBold',
 };
 
+/** Tiga tingkat bayangan luar (lembut, sedang, dalam). */
 export const shadow = {
-  card: {
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 3,
-  },
-  dock: {
-    shadowColor: '#000',
-    shadowOpacity: 0.6,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 12,
-  },
+  soft: { shadowColor: '#05090E', shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  card: { shadowColor: '#05090E', shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 5 },
+  dock: { shadowColor: '#05090E', shadowOpacity: 0.6, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
+};
+
+/** Tepi timbul: garis terang tipis di atas + gelap di bawah, meniru bayangan dalam. */
+export const edge = {
+  borderWidth: 1,
+  borderColor: 'rgba(255,255,255,0.06)',
+  borderTopColor: 'rgba(255,255,255,0.13)',
+  borderBottomColor: 'rgba(0,0,0,0.28)',
 };
 
 /** Tinggi dock mengambang (di luar inset sistem). */

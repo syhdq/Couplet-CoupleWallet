@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SpeedKeypad } from '@/components/SpeedKeypad';
 import { WalletChips } from '@/components/WalletChips';
-import { Pills, Txt } from '@/components/ui';
+import { Grain, Pills, Txt } from '@/components/ui';
 import { mergeParse, parseWithAi } from '@/features/ai';
 import { askCouplet, assistantErrorMessage, useAssistantContext, type AiAnswer } from '@/features/assistant';
 import {
@@ -290,6 +290,7 @@ export default function QuickAdd() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
+      <Grain />
       <View style={styles.header}>
         <Txt variant="title">{incomeMode ? 'Catat pemasukan' : 'Catat'}</Txt>
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.close} accessibilityLabel="Tutup">
@@ -389,7 +390,7 @@ export default function QuickAdd() {
               <Txt variant="caption" style={{ flex: 1 }} numberOfLines={1}>Merekam, maks. {clock(MAX_VOICE_SECONDS)}</Txt>
             </View>
             <Pressable onPress={voice.stop} style={styles.send} accessibilityRole="button" accessibilityLabel="Selesai merekam">
-              <Ionicons name="stop" size={20} color={colors.onInk as string} />
+              <Ionicons name="stop" size={20} color={colors.onPrimary as string} />
             </Pressable>
           </View>
         ) : (
@@ -411,12 +412,12 @@ export default function QuickAdd() {
           />
           {text.trim() ? (
             <Pressable onPress={() => submit()} style={styles.send} accessibilityRole="button" accessibilityLabel="Kirim">
-              <Ionicons name="arrow-up" size={22} color={colors.onInk as string} />
+              <Ionicons name="arrow-up" size={22} color={colors.onPrimary as string} />
             </Pressable>
           ) : (
             <Pressable onPress={voice.start} disabled={voice.starting} style={[styles.send, voice.starting && { opacity: 0.5 }]}
               accessibilityRole="button" accessibilityLabel="Catat lewat suara">
-              <Ionicons name="mic" size={22} color={colors.onInk as string} />
+              <Ionicons name="mic" size={22} color={colors.onPrimary as string} />
             </Pressable>
           )}
         </View>
@@ -630,6 +631,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   input: {
+    minWidth: 0,
     flex: 1, height: 50, borderRadius: radius.pill, backgroundColor: colors.surface, paddingHorizontal: space.lg,
     fontFamily: fonts.medium, fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.border,
   },
@@ -645,5 +647,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: colors.sharedSoft,
     borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5,
   },
-  send: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.shared, alignItems: 'center', justifyContent: 'center' },
+  send: {
+    width: 50, height: 50, borderRadius: 25, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: colors.primaryEdge,
+  },
 });

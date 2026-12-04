@@ -277,6 +277,6 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, minHeight: 24 },
   name: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 14 },
   tag: { fontFamily: fonts.semibold, fontSize: 12.5, lineHeight: 17, opacity: 0.72 },
-  amount: { fontFamily: fonts.display, fontSize: 36, lineHeight: 42, letterSpacing: -0.4 },
+  amount: { fontFamily: fonts.display, fontSize: 34, lineHeight: 42, letterSpacing: -1.3 },
   bottom: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
 });

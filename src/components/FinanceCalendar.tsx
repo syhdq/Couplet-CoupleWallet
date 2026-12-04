@@ -9,7 +9,7 @@ import { colors, fonts, radius, space } from '@/theme/tokens';
 const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 // Emas makin pekat = makin boros
-const HEAT = ['transparent', 'rgba(212,175,97,0.14)', 'rgba(212,175,97,0.30)', 'rgba(212,175,97,0.55)', 'rgba(212,175,97,0.92)'];
+const HEAT = ['transparent', 'rgba(227,203,146,0.14)', 'rgba(227,203,146,0.30)', 'rgba(227,203,146,0.55)', 'rgba(227,203,146,0.92)'];
 
 /** Kalender bulanan: tiap tanggal diwarnai sesuai besar pengeluarannya. */
 export function FinanceCalendar({ month, txs, selected, onSelect, today }: {

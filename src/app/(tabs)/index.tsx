@@ -170,7 +170,7 @@ export default function Home() {
                 <View style={[styles.actionIcon, pressed && { backgroundColor: wc.bg, borderColor: wc.fg }]}>
                   <Ionicons name={a.icon} size={22} color={wc.fg as string} />
                 </View>
-                <Txt variant="caption" color={colors.inkSoft} style={{ fontFamily: fonts.semibold }}>{a.label}</Txt>
+                <Txt variant="caption" color={colors.inkSoft} numberOfLines={1} style={{ fontFamily: fonts.medium }}>{a.label}</Txt>
               </>
             )}
           </Pressable>
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   dotOn: { width: 20 },
   addWallet: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, paddingLeft: 12 },
   actions: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.xs },
-  action: { alignItems: 'center', gap: 6, width: 72 },
+  action: { alignItems: 'center', gap: 6, width: 82 },
   actionIcon: {
     width: 54, height: 54, borderRadius: 27, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: colors.border,
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: space.xs, paddingVertical: space.xxl },
   bill: {
     flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius.lg, padding: space.sm, paddingLeft: space.md,
-    backgroundColor: colors.kunyitSoft, borderWidth: 1, borderColor: 'rgba(212,175,97,0.35)',
+    backgroundColor: colors.kunyitSoft, borderWidth: 1, borderColor: 'rgba(240,221,170,0.3)',
   },
   billMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
   payBtn: {

@@ -199,7 +199,7 @@ export default function Report() {
             </Txt>
             <View style={[styles.trendBar, {
               height: Math.max(4, (t.value / trendMax) * 110),
-              backgroundColor: t.current ? colors.accent : 'rgba(212,175,97,0.35)',
+              backgroundColor: t.current ? colors.accent : 'rgba(141,185,236,0.3)',
             }]} />
             <Txt variant="caption" color={t.current ? colors.ink : colors.muted}>{t.label}</Txt>
           </View>
@@ -332,8 +332,8 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
       ) : (
         <Pressable onPress={summarize} disabled={!ready || loading || !hasData} accessibilityRole="button"
           style={({ pressed }) => [styles.aiBtn, (!ready || !hasData) && { opacity: 0.45 }, pressed && { opacity: 0.8 }]}>
-          {loading ? <ActivityIndicator color={colors.onInk} /> : (
-            <Txt variant="heading" color={colors.onInk}>{hasData ? 'Ringkas bulan ini' : 'Belum ada data untuk diringkas'}</Txt>
+          {loading ? <ActivityIndicator color={colors.onPrimary} /> : (
+            <Txt variant="heading" color={colors.onPrimary}>{hasData ? 'Ringkas bulan ini' : 'Belum ada data untuk diringkas'}</Txt>
           )}
         </Pressable>
       )}
@@ -345,7 +345,7 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
           onSubmitEditing={() => ask(q)} editable={ready} />
         <Pressable onPress={() => ask(q)} disabled={!q.trim() || !ready} style={[styles.askSend, !q.trim() && { opacity: 0.35 }]}
           accessibilityLabel="Kirim pertanyaan">
-          <Ionicons name="arrow-up" size={18} color={colors.onInk as string} />
+          <Ionicons name="arrow-up" size={18} color={colors.onPrimary as string} />
         </Pressable>
       </View>
       {asked.length === 0 ? (
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
     gap: space.lg, backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: space.lg,
     paddingHorizontal: space.sm, borderWidth: 1, borderColor: colors.border,
   },
-  donutTotal: { fontFamily: fonts.displayHeavy, fontSize: 26, lineHeight: 30 },
+  donutTotal: { fontFamily: fonts.displayHeavy, fontSize: 24, lineHeight: 30, letterSpacing: -0.9 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10, paddingHorizontal: space.sm, borderRadius: radius.md },
   swatch: { width: 12, height: 12, borderRadius: 4 },
   monthRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
@@ -421,18 +421,19 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 4 },
   ai: {
     gap: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: 'rgba(212,175,97,0.35)',
+    borderWidth: 1, borderColor: 'rgba(141,185,236,0.3)',
   },
   aiHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
-  aiBtn: { height: 50, borderRadius: radius.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  aiBtn: { height: 50, borderRadius: radius.pill, backgroundColor: colors.primary, borderWidth: 1.5, borderColor: colors.primaryEdge, alignItems: 'center', justifyContent: 'center' },
   point: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
   pointDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent, marginTop: 8 },
   askRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
   askInput: {
+    minWidth: 0,
     flex: 1, height: 44, borderRadius: radius.pill, backgroundColor: colors.bg, paddingHorizontal: space.lg,
     fontFamily: fonts.medium, fontSize: 14.5, color: colors.ink, borderWidth: 1, borderColor: colors.border,
   },
-  askSend: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  askSend: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, borderWidth: 1.5, borderColor: colors.primaryEdge, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 40, justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
 });

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Txt } from '@/components/ui';
+import { Button, Grain, Txt } from '@/components/ui';
 import { colors, radius, space } from '@/theme/tokens';
 
 const POINTS = [
@@ -14,13 +14,14 @@ const POINTS = [
 export default function Welcome() {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <Grain />
       <View style={styles.hero}>
         {/* Dua lingkaran yang saling menumpuk: kamu & pasangan */}
         <View style={styles.pair}>
           <View style={[styles.dot, { backgroundColor: colors.shared }]} />
           <View style={[styles.dot, styles.dotRight, { backgroundColor: colors.private }]} />
         </View>
-        <Txt variant="hero" style={{ fontSize: 48, lineHeight: 52 }}>Satu dompet,{'\n'}dua orang.</Txt>
+        <Txt variant="hero" style={{ fontSize: 44, lineHeight: 50 }}>Satu dompet,{'\n'}dua orang.</Txt>
         <Txt variant="body" color={colors.inkSoft} style={{ fontSize: 16, lineHeight: 23 }}>
           Couplet mencatat pengeluaran rumah tangga kalian, dan tetap menjaga yang pribadi.
         </Txt>

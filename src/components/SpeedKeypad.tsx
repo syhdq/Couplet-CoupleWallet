@@ -13,7 +13,7 @@ import { formatRupiah } from '@/lib/money';
 import { matchWallet, stripWalletName } from '@/lib/walletMatch';
 import { PICKABLE_CATEGORIES as CATEGORIES, getCategory, type CategorySlug } from '@/parser/categories';
 import { parseQuickInput } from '@/parser/parseQuickInput';
-import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
+import { colors, edge, fonts, radius, shadow, space, walletColor } from '@/theme/tokens';
 
 const KEYS = [
   ['7', '8', '9', '÷'],
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -space.lg },
   catGrid: { paddingHorizontal: space.lg },
   expr: { fontSize: 15, color: colors.inkSoft },
-  amount: { fontFamily: fonts.display, fontSize: 52, lineHeight: 60, color: colors.ink, letterSpacing: -0.5 },
+  amount: { fontFamily: fonts.display, fontSize: 50, lineHeight: 60, color: colors.ink, letterSpacing: -2 },
   note: {
     height: 48, borderRadius: radius.pill, backgroundColor: colors.surface, paddingHorizontal: space.lg,
     fontFamily: fonts.medium, fontSize: 15, color: colors.ink, borderWidth: 1, borderColor: colors.border,
@@ -269,9 +269,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space.sm },
   key: {
     flex: 1, height: 58, borderRadius: radius.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
+    ...edge, ...shadow.soft,
   },
   keyOp: { backgroundColor: colors.surfaceAlt },
-  keyPressed: { backgroundColor: colors.border, transform: [{ scale: 0.96 }] },
+  keyPressed: { backgroundColor: colors.inset, borderTopColor: 'rgba(0,0,0,0.35)', transform: [{ scale: 0.96 }] },
   keyText: { fontFamily: fonts.medium, fontSize: 24, color: colors.ink },
   save: { flex: 1, height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

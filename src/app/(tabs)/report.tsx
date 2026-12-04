@@ -12,6 +12,7 @@ import { isSpending } from '@/lib/budget';
 import { addMonths, isSameMonth, monthName } from '@/lib/dates';
 import {
   biggest, categoryBreakdown, categoryGroups, OTHER_GROUP, percentChange, sameDayCutoff, totalEarned, totalSpent,
+  changeText,
 } from '@/lib/insights';
 import { formatCompact, formatRupiah } from '@/lib/money';
 import { getCategory } from '@/parser/categories';
@@ -108,7 +109,7 @@ export default function Report() {
             <Ionicons name={change > 0 ? 'trending-up' : 'trending-down'} size={16}
               color={(change > 0 ? colors.danger : colors.success) as string} />
             <Txt variant="label" color={change > 0 ? colors.danger : colors.success}>
-              {change === 0 ? 'Sama dengan' : `${Math.abs(change)}% ${change > 0 ? 'lebih banyak' : 'lebih hemat'} dari`}{' '}
+              {changeText(change)}{' '}
               {monthName(addMonths(month, -1))}{isCurrent ? ' di tanggal yang sama' : ''}
             </Txt>
           </View>
@@ -122,8 +123,6 @@ export default function Report() {
         <Stat label="Selisih" value={formatCompact(earned - spent)} color={earned - spent < 0 ? colors.danger : colors.ink} />
         <Stat label="Rata-rata/hari" value={formatCompact(days ? Math.round(spent / days) : 0)} />
       </View>
-
-      <AiCard key={`${monthKey(month)}-${scope}`} ready={ai.ready} build={ai.build} hasData={txs.length > 0} />
 
       {/* Per kategori */}
       <SectionTitle>Per kategori</SectionTitle>
@@ -187,6 +186,8 @@ export default function Report() {
           </View>
         </View>
       )}
+
+      <AiCard key={`${monthKey(month)}-${scope}`} ready={ai.ready} build={ai.build} hasData={txs.length > 0} />
 
       {/* Tren 3 bulan */}
       <SectionTitle>3 bulan terakhir</SectionTitle>
@@ -274,6 +275,7 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
   const [error, setError] = useState<string | null>(null);
   const [asked, setAsked] = useState<Asked[]>([]);
   const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
   const seq = useRef(0);
 
   const summarize = async () => {
@@ -303,11 +305,19 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
   };
 
   return (
-    <View style={styles.ai}>
-      <View style={{ gap: 2 }}>
-        <Txt variant="heading" color={colors.sharedDeep}>✦ Couplet AI</Txt>
-        <Txt variant="caption">Gemini hanya membaca ringkasan angka, bukan seluruh catatanmu.</Txt>
-      </View>
+    <View style={[styles.ai, !open && { paddingVertical: space.md }]}>
+      <Pressable onPress={() => setOpen((v) => !v)} style={styles.aiHead} accessibilityRole="button"
+        accessibilityState={{ expanded: open }} accessibilityLabel="Couplet AI, ringkas atau tanya soal bulan ini">
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt variant="heading" color={colors.sharedDeep}>✦ Couplet AI</Txt>
+          <Txt variant="caption">
+            {open ? 'Gemini hanya membaca ringkasan angka, bukan seluruh catatanmu.' : 'Ringkas bulan ini atau tanya soal pengeluaranmu.'}
+          </Txt>
+        </View>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted as string} />
+      </Pressable>
+      {open ? (
+      <>
 
       {summary ? (
         <View style={{ gap: space.sm }}>
@@ -368,6 +378,8 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
           ))}
         </View>
       )}
+      </>
+      ) : null}
     </View>
   );
 }
@@ -407,6 +419,7 @@ const styles = StyleSheet.create({
     gap: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface,
     borderWidth: 1, borderColor: 'rgba(212,175,97,0.35)',
   },
+  aiHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
   aiBtn: { height: 50, borderRadius: radius.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   point: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
   pointDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent, marginTop: 8 },
@@ -417,5 +430,5 @@ const styles = StyleSheet.create({
   },
   askSend: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: colors.border },
+  chip: { borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 40, justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
 });

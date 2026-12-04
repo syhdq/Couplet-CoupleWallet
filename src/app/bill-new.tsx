@@ -32,13 +32,17 @@ export default function NewBill() {
   const [day, setDay] = useState(new Date().getDate());
   const [walletId, setWalletId] = useState<string | null>(null);
   const [auto, setAuto] = useState(false);
+  const [tried, setTried] = useState(false);
 
   const all = (wallets.data?.all ?? []).filter((w) => !w.archived);
   const chosen = walletId ?? wallets.data?.shared?.id ?? all[0]?.id ?? null;
   const due = firstDue(day);
 
+  const missingName = !name.trim();
+  const missingAmount = amount <= 0;
   const submit = () => {
-    if (!chosen) return;
+    setTried(true);
+    if (!chosen || missingName || missingAmount) return;
     create.mutate(
       { wallet_id: chosen, name: name.trim(), amount, category_slug: category, day_of_month: day, next_due: due, auto_record: auto },
       { onSuccess: () => router.back() },
@@ -54,6 +58,7 @@ export default function NewBill() {
 
       <View style={{ gap: space.sm }}>
         <Field label="Nama tagihan" value={name} onChangeText={setName} maxLength={40} placeholder="mis. Listrik rumah" />
+        {tried && missingName ? <Txt variant="caption" color={colors.danger}>Beri nama tagihannya dulu.</Txt> : null}
         <View style={styles.wrap}>
           {PRESETS.map((p) => (
             <Pressable key={p.name} onPress={() => { setName(p.name); setCategory(p.category); }}
@@ -66,6 +71,7 @@ export default function NewBill() {
 
       <MoneyField label="Perkiraan per bulan" value={amount} onChange={setAmount}
         hint="Kalau jumlahnya berubah-ubah (mis. listrik), isi kira-kira. Bisa diubah saat membayar." />
+      {tried && missingAmount ? <Txt variant="caption" color={colors.danger}>Isi perkiraan nominalnya dulu.</Txt> : null}
 
       <View style={{ gap: space.sm }}>
         <Txt variant="label">Jatuh tempo tiap tanggal</Txt>
@@ -126,7 +132,7 @@ export default function NewBill() {
       </View>
 
       <ErrorText>{create.error ? friendlyError(create.error) : null}</ErrorText>
-      <Button title="Simpan tagihan" loading={create.isPending} disabled={!name.trim() || amount <= 0 || !chosen} onPress={submit} />
+      <Button title="Simpan tagihan" loading={create.isPending} disabled={!chosen} onPress={submit} />
     </Screen>
   );
 }
@@ -135,13 +141,13 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
-    flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.pill, paddingHorizontal: 12, height: 34,
+    flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 40,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
   chipOn: { borderColor: colors.accent, backgroundColor: colors.sharedSoft },
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   day: {
-    width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface,
+    width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface,
   },
   autoRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.lg,

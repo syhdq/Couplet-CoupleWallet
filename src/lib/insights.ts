@@ -166,3 +166,13 @@ export function buildAiContext(input: AiContextInput) {
     tagihan_rutin: input.bills.map((b) => ({ nama: b.name, jumlah: b.amount, jatuh_tempo: b.nextDue, otomatis: b.auto })),
   };
 }
+
+/** "12% lebih banyak dari", atau "4,4× lipat dari" kalau naiknya 100% lebih (lebih mudah dibaca). */
+export function changeText(change: number) {
+  if (change === 0) return 'Sama dengan';
+  if (change >= 100) {
+    const x = Math.round((1 + change / 100) * 10) / 10;
+    return `${String(x).replace('.', ',')}× lipat dari`;
+  }
+  return `${Math.abs(change)}% ${change > 0 ? 'lebih banyak' : 'lebih hemat'} dari`;
+}

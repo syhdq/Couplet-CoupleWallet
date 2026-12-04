@@ -110,15 +110,12 @@ function BudgetCard({ wallet, hint }: { wallet: Wallet; hint: string }) {
 
   return (
     <Card style={{ gap: space.sm }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Txt variant="heading" color={c.deep}>{wallet.emoji} {wallet.name}</Txt>
-        <Txt variant="caption">{wallet.monthly_budget ? formatRupiah(wallet.monthly_budget) : 'Belum diatur'}</Txt>
-      </View>
+      <Txt variant="heading" color={c.deep}>{wallet.emoji} {wallet.name}</Txt>
       <Field
         value={value ? formatRupiah(digitsToNumber(value)) : ''}
         onChangeText={(t) => setValue(String(digitsToNumber(t) || ''))}
         keyboardType="number-pad"
-        placeholder="Rp0"
+        placeholder="Belum diatur"
         hint={hint}
       />
       {dirty ? (

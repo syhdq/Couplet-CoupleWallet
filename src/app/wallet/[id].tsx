@@ -26,7 +26,7 @@ const confirm = (title: string, msg: string, ok: string, run: () => void) => {
 const notify = (title: string, msg: string) => (Platform.OS === 'web' ? window.alert(msg) : Alert.alert(title, msg));
 
 export default function WalletDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, panel: initial } = useLocalSearchParams<{ id: string; panel?: string }>();
   const uid = useUserId();
   const wallets = useWallets();
   const balances = useWalletBalances();
@@ -34,7 +34,7 @@ export default function WalletDetail() {
   const couple = useCouple();
   const delTx = useDeleteTransaction();
   const delWallet = useDeleteWallet();
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(initial === 'transfer' ? 'transfer' : null);
 
   const wallet = wallets.data?.byId.get(id ?? '');
   if (!wallet) {
@@ -91,7 +91,6 @@ export default function WalletDetail() {
           onPress={() => setPanel(panel === 'transfer' ? null : 'transfer')} />
         <Action icon="create-outline" label="Ubah" color={wc.fg} active={panel === 'edit'}
           onPress={() => setPanel(panel === 'edit' ? null : 'edit')} />
-        {!wallet.is_main ? <Action icon="trash-outline" label="Hapus" color={colors.danger} onPress={removeWallet} /> : null}
       </View>
 
       {panel === 'transfer' ? (
@@ -116,6 +115,11 @@ export default function WalletDetail() {
           ))}
         </View>
       )}
+
+      {!wallet.is_main ? (
+        <Button title="Hapus dompet" variant="ghost" loading={delWallet.isPending} onPress={removeWallet}
+          style={{ marginTop: space.lg }} />
+      ) : null}
     </Screen>
   );
 }
@@ -218,7 +222,7 @@ const styles = StyleSheet.create({
   panel: { gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, borderWidth: 1, borderColor: colors.border },
   targets: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   target: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: radius.pill,
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 12, borderRadius: radius.pill,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg,
   },
 });

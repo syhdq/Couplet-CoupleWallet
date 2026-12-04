@@ -230,11 +230,11 @@ const styles = StyleSheet.create({
   },
   pills: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
   pill: {
-    height: 38, paddingHorizontal: space.lg, borderRadius: radius.pill, justifyContent: 'center',
+    height: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, justifyContent: 'center',
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
   back: {
-    width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
+    width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
     ...shadow.card,
   },
   error: { backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: space.md },

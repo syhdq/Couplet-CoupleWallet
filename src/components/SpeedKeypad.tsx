@@ -52,6 +52,8 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
   const [saved, setSaved] = useState<Saved | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const cats = CATEGORIES.filter((c) => (kind === 'income') === (c.slug === 'pemasukan') || c.slug === 'lainnya');
+  const half = Math.ceil(cats.length / 2);
   const amount = evaluate(expr);
   const valid = amount !== null && amount > 0;
   // Kategori ditebak dari catatan sampai pengguna memilih sendiri
@@ -120,12 +122,18 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
         {/* Nominal */}
         <View style={styles.display}>
           <View style={styles.chips}>
-            <Pressable onPress={toggleKind} style={[styles.chip, kind === 'income' && { backgroundColor: colors.successSoft }]}>
+            <Pressable onPress={toggleKind} accessibilityRole="button"
+              accessibilityLabel={`${kind === 'income' ? 'Pemasukan' : 'Pengeluaran'}, ketuk untuk ganti`}
+              style={[styles.chip, kind === 'income' && { backgroundColor: colors.successSoft }]}>
               <Txt variant="caption" color={kind === 'income' ? colors.success : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>
                 {kind === 'income' ? 'Pemasukan' : 'Pengeluaran'}
               </Txt>
+              <Ionicons name="swap-horizontal" size={14} color={(kind === 'income' ? colors.success : colors.muted) as string} />
             </Pressable>
-            <Pressable onPress={() => setYesterday((v) => !v)} style={[styles.chip, yesterday && { backgroundColor: colors.sharedSoft }]}>
+            <Pressable onPress={() => setYesterday((v) => !v)} accessibilityRole="button"
+              accessibilityLabel={`Tanggal ${yesterday ? 'kemarin' : 'hari ini'}, ketuk untuk ganti`}
+              style={[styles.chip, yesterday && { backgroundColor: colors.sharedSoft }]}>
+              <Ionicons name="calendar-outline" size={14} color={(yesterday ? colors.sharedDeep : colors.muted) as string} />
               <Txt variant="caption" color={yesterday ? colors.sharedDeep : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>
                 {yesterday ? 'Kemarin' : 'Hari ini'}
               </Txt>
@@ -149,18 +157,26 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
           returnKeyType="done"
         />
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}
-          keyboardShouldPersistTaps="handled">
-          {CATEGORIES.filter((c) => (kind === 'income') === (c.slug === 'pemasukan') || c.slug === 'lainnya').map((c) => {
-            const on = c.slug === category;
-            return (
-              <Pressable key={c.slug} onPress={() => setPicked(c.slug)}
-                style={[styles.cat, on && { borderColor: colors.accent, backgroundColor: colors.sharedSoft }]}>
-                <Text style={{ fontSize: 16 }}>{c.emoji}</Text>
-                <Txt variant="caption" color={on ? colors.sharedDeep : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>{c.name}</Txt>
-              </Pressable>
-            );
-          })}
+        {/* Kategori dalam dua baris supaya lebih banyak terlihat sekaligus */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed}
+          contentContainerStyle={styles.catGrid} keyboardShouldPersistTaps="handled">
+          <View style={{ gap: space.sm }}>
+          {[cats.slice(0, half), cats.slice(half)].map((row, r) => (
+            <View key={r} style={styles.row}>
+              {row.map((c) => {
+                const on = c.slug === category;
+                return (
+                  <Pressable key={c.slug} onPress={() => setPicked(c.slug)} accessibilityRole="radio"
+                    accessibilityState={{ selected: on }} accessibilityLabel={c.name}
+                    style={[styles.cat, on && { borderColor: colors.accent, backgroundColor: colors.sharedSoft }]}>
+                    <Text style={{ fontSize: 16 }}>{c.emoji}</Text>
+                    <Txt variant="caption" color={on ? colors.sharedDeep : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>{c.name}</Txt>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+          </View>
         </ScrollView>
         {error ? <Txt variant="caption" color={colors.danger}>{error}</Txt> : null}
       </ScrollView>
@@ -229,7 +245,13 @@ const styles = StyleSheet.create({
   saved: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg, padding: space.md },
   display: { alignItems: 'flex-end', gap: 2 },
   chips: { flexDirection: 'row', gap: space.sm, alignSelf: 'flex-start', marginBottom: space.sm },
-  chip: { backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.pill, paddingHorizontal: 12,
+  },
+  // Gulir horizontal sampai ke tepi layar, tapi isinya tetap sejajar padding
+  bleed: { marginHorizontal: -space.lg },
+  catGrid: { paddingHorizontal: space.lg },
   expr: { fontSize: 15, color: colors.inkSoft },
   amount: { fontFamily: fonts.display, fontSize: 52, lineHeight: 60, color: colors.ink, letterSpacing: -0.5 },
   note: {
@@ -237,7 +259,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium, fontSize: 15, color: colors.ink, borderWidth: 1, borderColor: colors.border,
   },
   cat: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: radius.pill,
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: radius.pill,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
   pad: {

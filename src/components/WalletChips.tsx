@@ -26,7 +26,7 @@ export function WalletChips({
     <View style={{ gap: 6 }}>
       <Txt variant="caption">{label}</Txt>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ gap: space.sm }}>
+        style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg }}>
         {wallets.map((w) => {
           const on = w.id === highlightId;
           const p = getProvider(w.provider);
@@ -66,7 +66,7 @@ export function WalletChips({
 
 const styles = StyleSheet.create({
   chip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: radius.pill,
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 14, borderRadius: radius.pill,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, minWidth: 64, justifyContent: 'center',
   },
 });

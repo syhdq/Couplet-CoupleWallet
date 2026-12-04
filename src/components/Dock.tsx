@@ -6,6 +6,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Txt } from '@/components/ui';
+import { getActiveWallet } from '@/features/activeWallet';
 import { colors, DOCK_GAP, DOCK_HEIGHT, fonts, radius, shadow, space } from '@/theme/tokens';
 
 const ITEMS: Record<string, { label: string; icon: keyof typeof Ionicons.glyphMap; iconActive: keyof typeof Ionicons.glyphMap }> = {
@@ -29,6 +30,12 @@ export function Dock({ state, navigateToTab }: BottomTabBarProps) {
   const wide = useWindowDimensions().width >= 400;
   const routes = state.routes.filter((r) => r.name in ITEMS);
   const activeName = state.routes[state.index]?.name;
+  // Dari Beranda: catat ke kartu yang sedang di depan (sama dengan tombol di kartu)
+  const add = (extra?: { mode: 'keypad' }) => {
+    tap();
+    const target = activeName === 'index' ? getActiveWallet() : null;
+    router.push({ pathname: '/quick-add', params: { ...(target ?? {}), ...(extra ?? {}) } });
+  };
 
   const tab = (name: string) => {
     const route = routes.find((r) => r.name === name);
@@ -58,8 +65,8 @@ export function Dock({ state, navigateToTab }: BottomTabBarProps) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Catat transaksi"
-          onPress={() => { tap(); router.push('/quick-add'); }}
-          onLongPress={() => { tap(); router.push({ pathname: '/quick-add', params: { mode: 'keypad' } }); }}
+          onPress={() => add()}
+          onLongPress={() => add({ mode: 'keypad' })}
           style={({ pressed }) => [styles.add, !wide && styles.addRound, pressed && { transform: [{ scale: 0.95 }] }]}>
           <Ionicons name="add" size={wide ? 22 : 28} color={colors.onInk} />
           {wide ? <Txt style={styles.addLabel} color={colors.onInk}>Catat</Txt> : null}

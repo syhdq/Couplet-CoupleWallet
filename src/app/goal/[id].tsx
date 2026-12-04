@@ -1,20 +1,17 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton, Button, Divider, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
 import { useAddGoalEntry, useCouple, useDeleteGoal, useDeleteGoalEntry, useGoals, useUpdateGoal } from '@/features/data';
+import { confirmAction as ask } from '@/features/dialogs';
 import { friendlyError } from '@/features/errors';
 import { useUserId } from '@/features/session';
 import { fromYmd, monthlyNeeded } from '@/lib/bills';
 import { dayLabel, monthLabel } from '@/lib/dates';
 import { formatRupiah } from '@/lib/money';
 import { colors, radius, space, walletColor } from '@/theme/tokens';
-
-const ask = (title: string, msg: string, ok: string, run: () => void) => {
-  if (Platform.OS === 'web') { if (window.confirm(`${title}\n${msg}`)) run(); return; }
-  Alert.alert(title, msg, [{ text: 'Batal', style: 'cancel' }, { text: ok, style: 'destructive', onPress: run }]);
-};
 
 export default function GoalDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,6 +25,7 @@ export default function GoalDetail() {
   const [dir, setDir] = useState<'in' | 'out'>('in');
   const [amount, setAmount] = useState(0);
   const [note, setNote] = useState('');
+  const [missing, setMissing] = useState(false);
 
   const goal = goals.data?.goals.find((g) => g.id === id);
   if (!goal) {
@@ -47,11 +45,13 @@ export default function GoalDetail() {
   const names = new Map((couple.data?.members ?? []).map((m) => [m.id, m.id === uid ? 'Kamu' : m.display_name]));
   const done = saved >= goal.target;
 
-  const submit = () =>
+  const submit = () => {
+    if (amount <= 0) return setMissing(true);
     add.mutate(
       { goalId: goal.id, amount: dir === 'in' ? amount : -amount, note: note.trim() },
       { onSuccess: () => { setAmount(0); setNote(''); } },
     );
+  };
 
   return (
     <Screen>
@@ -83,7 +83,10 @@ export default function GoalDetail() {
           onChange={setDir}
           options={[{ value: 'in', label: 'Setor', tint: wc.fg }, { value: 'out', label: 'Ambil', tint: colors.danger }]}
         />
-        <MoneyField value={amount} onChange={setAmount} placeholder="Nominal" />
+        <View style={{ gap: space.xs }}>
+          <MoneyField value={amount} onChange={(n) => { setAmount(n); setMissing(false); }} placeholder="Nominal" />
+          {missing ? <Txt variant="caption" color={colors.danger}>Isi nominalnya dulu.</Txt> : null}
+        </View>
         <Field value={note} onChangeText={setNote} placeholder="Catatan (opsional)" maxLength={60} />
         <Txt variant="caption" style={{ lineHeight: 17 }}>
           Ini mencatat progres tabungan, tidak mengubah saldo dompet. Kalau uangnya dipindah ke rekening tabungan,
@@ -91,15 +94,14 @@ export default function GoalDetail() {
         </Txt>
         <ErrorText>{add.error ? friendlyError(add.error) : null}</ErrorText>
         <Button title={dir === 'in' ? 'Setor' : 'Ambil dari tabungan'} color={dir === 'in' ? wc.fg : colors.danger}
-          loading={add.isPending} disabled={amount <= 0} onPress={submit} />
+          loading={add.isPending} onPress={submit} />
       </View>
 
       <Txt variant="subtitle">Riwayat</Txt>
       {entries.length === 0 ? <Txt variant="caption">Belum ada setoran.</Txt> : (
         <View>
           {entries.map((e, i) => (
-            <Pressable key={e.id} delayLongPress={350}
-              onLongPress={() => e.created_by === uid && ask('Hapus catatan?', formatRupiah(e.amount), 'Hapus', () => delEntry.mutate(e.id))}>
+            <View key={e.id}>
               {i > 0 ? <Divider /> : null}
               <View style={styles.entry}>
                 <View style={{ flex: 1 }}>
@@ -109,8 +111,15 @@ export default function GoalDetail() {
                 <Txt variant="amount" color={e.amount > 0 ? colors.success : colors.danger}>
                   {e.amount > 0 ? '+' : '−'}{formatRupiah(Math.abs(e.amount))}
                 </Txt>
+                {e.created_by === uid ? (
+                  <Pressable hitSlop={4} style={styles.entryDel} accessibilityRole="button"
+                    accessibilityLabel={`Hapus catatan ${formatRupiah(Math.abs(e.amount))}`}
+                    onPress={() => ask('Hapus catatan?', formatRupiah(Math.abs(e.amount)), 'Hapus', () => delEntry.mutate(e.id))}>
+                    <Ionicons name="trash-outline" size={18} color={colors.muted as string} />
+                  </Pressable>
+                ) : null}
               </View>
-            </Pressable>
+            </View>
           ))}
         </View>
       )}
@@ -136,5 +145,6 @@ const styles = StyleSheet.create({
   track: { height: 12, borderRadius: radius.pill, backgroundColor: colors.track, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill },
   panel: { gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, borderWidth: 1, borderColor: colors.border },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, minHeight: 60 },
+  entryDel: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
 });

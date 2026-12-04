@@ -1,16 +1,21 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { InviteCard } from '@/components/InviteCard';
 import { TxRow } from '@/components/TxRow';
 import { Avatar, Divider, Screen, SectionTitle, Txt } from '@/components/ui';
+import { setActiveWallet } from '@/features/activeWallet';
 import { cardLabel, WalletStack, type StackCard } from '@/components/WalletStack';
-import { spaceOf, useBills, useCouple, useMonthTransactions, useProfile, useWalletBalances, useWallets } from '@/features/data';
+import {
+  spaceOf, useBills, useCouple, useMonthTransactions, usePayBill, useProfile, useWalletBalances, useWallets, walletLabel,
+} from '@/features/data';
+import { confirmAction, notify } from '@/features/dialogs';
+import { friendlyError } from '@/features/errors';
 import { useUserId } from '@/features/session';
-import type { Profile, WalletType } from '@/features/types';
+import type { Bill, Profile, WalletType } from '@/features/types';
 import { daysUntil, dueLabel } from '@/lib/bills';
 import { computeSafeToSpend, sumExpenses } from '@/lib/budget';
 import { longDateLabel } from '@/lib/dates';
@@ -22,6 +27,9 @@ import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
 const openHistory = (wallet: WalletType) =>
   router.navigate({ pathname: '/transactions', params: { wallet, at: String(Date.now()) } });
 const openWallet = (id: string) => router.push({ pathname: '/wallet/[id]', params: { id } });
+/** Buka Rencana dengan satu tagihan langsung terbuka (siap dibayar / diubah nominalnya). */
+const openBill = (id?: string) =>
+  router.navigate({ pathname: '/plan', params: id ? { bill: id, at: String(Date.now()) } : {} });
 
 type Action = { key: string; label: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void };
 
@@ -37,6 +45,7 @@ export default function Home() {
 
   const balances = useWalletBalances();
   const bills = useBills();
+  const pay = usePayBill();
   const shared = wallets.data?.shared ?? null;
   const priv = wallets.data?.private ?? null;
   const all = txs.data ?? [];
@@ -48,8 +57,10 @@ export default function Home() {
   const activeExtra = extras.find((w) => w.id === activeKey) ?? null;
   // Ruang dompet yang aktif: dompet tambahan ikut ruangnya (GoPay pribadi → Pribadi)
   const active: WalletType = activeExtra ? activeExtra.type : activeKey === 'private' ? 'private' : 'shared';
-  const dueBills = (bills.data ?? []).filter((b) =>
-    !b.auto_record && daysUntil(b.next_due) <= 3 && spaceOf(wallets.data, b.wallet_id) === active);
+  const spaceBills = (bills.data ?? []).filter((b) => spaceOf(wallets.data, b.wallet_id) === active);
+  const dueBills = spaceBills.filter((b) => !b.auto_record && daysUntil(b.next_due) <= 3);
+  // Tagihan terdekat di ruang ini (daftar sudah urut jatuh tempo)
+  const nextBill = [...spaceBills].sort((a, b) => a.next_due.localeCompare(b.next_due))[0];
   const activeTxs = activeExtra ? all.filter((t) => t.wallet_id === activeExtra.id) : active === 'shared' ? sharedTxs : privTxs;
 
   const sharedSafe = computeSafeToSpend(shared?.monthly_budget ?? 0, sharedTxs, now);
@@ -64,13 +75,34 @@ export default function Home() {
 
   // Dompet tambahan: catatan langsung masuk ke dompet itu
   const target = activeExtra ? { wallet: active, walletId: activeExtra.id } : { wallet: active };
+  const targetWallet = activeExtra?.id;
+  // Tombol + di dock ikut kartu yang sedang di depan
+  useEffect(() => {
+    setActiveWallet(targetWallet ? { wallet: active, walletId: targetWallet } : { wallet: active });
+  }, [active, targetWallet]);
+  useEffect(() => () => setActiveWallet(null), []);
+
   const history = () => (activeExtra ? openWallet(activeExtra.id) : openHistory(active));
+  const mainOfSpace = active === 'shared' ? shared : priv;
   const actions: Action[] = [
-    { key: 'add', label: 'Catat', icon: 'add', onPress: () => router.push({ pathname: '/quick-add', params: target }) },
     { key: 'income', label: 'Pemasukan', icon: 'arrow-down', onPress: () => router.push({ pathname: '/quick-add', params: { ...target, kind: 'income' } }) },
-    { key: 'history', label: activeExtra ? 'Detail' : 'Riwayat', icon: 'receipt-outline', onPress: history },
     { key: 'scan', label: 'Scan struk', icon: 'scan-outline', onPress: () => router.push({ pathname: '/quick-add', params: { ...target, mode: 'chat', scan: 'camera' } }) },
+    {
+      key: 'transfer', label: 'Pindah saldo', icon: 'swap-horizontal',
+      onPress: () => {
+        const id = activeExtra?.id ?? mainOfSpace?.id;
+        if (id) router.push({ pathname: '/wallet/[id]', params: { id, panel: 'transfer' } });
+      },
+    },
+    { key: 'bills', label: 'Tagihan', icon: 'calendar-outline', onPress: () => openBill(nextBill?.id) },
   ];
+
+  const payNow = (b: Bill) => {
+    const w = wallets.data?.byId.get(b.wallet_id);
+    const from = !w ? '' : w.is_main ? walletLabel(w.type) : w.name;
+    confirmAction('Bayar tagihan?', `${b.name}, ${formatRupiah(b.amount)}${from ? ` dari ${from}` : ''}. Tercatat sebagai pengeluaran.`,
+      'Bayar', () => pay.mutate({ id: b.id, amount: b.amount }, { onError: (e) => notify('Gagal membayar', friendlyError(e)) }), false);
+  };
 
   const cards: StackCard[] = [
     { key: 'shared', kind: 'main', type: 'shared', safe: sharedSafe, members: [me, partner] },
@@ -113,17 +145,17 @@ export default function Home() {
             const on = c.key === activeCard.key;
             const color = c.kind === 'extra' ? c.provider.color : walletColor(c.type).fg;
             return (
-              <Pressable key={c.key} onPress={() => setActiveKey(c.key)} hitSlop={6} accessibilityRole="tab"
-                accessibilityLabel={cardLabel(c)} accessibilityState={{ selected: on }}
-                style={[styles.dot, { backgroundColor: on ? color : colors.border }, on && styles.dotOn]} />
+              <Pressable key={c.key} onPress={() => setActiveKey(c.key)} accessibilityRole="tab"
+                accessibilityLabel={cardLabel(c)} accessibilityState={{ selected: on }} style={styles.dotHit}>
+                <View style={[styles.dot, { backgroundColor: on ? color : colors.border }, on && styles.dotOn]} />
+              </Pressable>
             );
           })}
         </View>
-        <Txt variant="label" color={colors.inkSoft} numberOfLines={1} style={{ flex: 1 }}>{cardLabel(activeCard)}</Txt>
-        <Pressable onPress={() => router.push({ pathname: '/wallet-new', params: { type: active } })} hitSlop={8}
+        <Pressable onPress={() => router.push({ pathname: '/wallet-new', params: { type: active } })}
           accessibilityRole="button" accessibilityLabel="Tambah dompet, misalnya GoPay atau rekening"
-          style={({ pressed }) => [styles.addWallet, pressed && { borderColor: wc.fg }]}>
-          <Ionicons name="add" size={16} color={wc.fg as string} />
+          style={({ pressed }) => [styles.addWallet, pressed && { opacity: 0.6 }]}>
+          <Ionicons name="add" size={16} color={wc.deep as string} />
           <Txt variant="label" color={wc.deep}>Dompet</Txt>
         </Pressable>
       </View>
@@ -147,15 +179,22 @@ export default function Home() {
 
       <Animated.View key={activeCard.key} entering={FadeIn.duration(220)} style={{ gap: space.lg }}>
         {dueBills.map((b) => (
-          <Pressable key={b.id} onPress={() => router.navigate('/plan')} style={styles.bill} accessibilityRole="button"
-            accessibilityLabel={`Tagihan ${b.name}, ${dueLabel(b.next_due)}. Buka Rencana untuk membayar`}>
-            <Text style={{ fontSize: 22 }}>🧾</Text>
-            <View style={{ flex: 1 }}>
-              <Txt variant="heading">{b.name}, {formatRupiah(b.amount)}</Txt>
-              <Txt variant="caption" color={daysUntil(b.next_due) < 0 ? colors.danger : colors.sharedDeep}>{dueLabel(b.next_due)}</Txt>
-            </View>
-            <Txt variant="label" color={colors.accent}>Bayar</Txt>
-          </Pressable>
+          <View key={b.id} style={styles.bill}>
+            <Pressable onPress={() => openBill(b.id)} style={styles.billMain} accessibilityRole="button"
+              accessibilityLabel={`Tagihan ${b.name}, ${formatRupiah(b.amount)}, ${dueLabel(b.next_due)}`}
+              accessibilityHint="Buka di Rencana untuk ubah nominal atau opsi lain">
+              <Text style={{ fontSize: 22 }}>🧾</Text>
+              <View style={{ flex: 1 }}>
+                <Txt variant="heading" numberOfLines={1}>{b.name}, {formatRupiah(b.amount)}</Txt>
+                <Txt variant="caption" color={daysUntil(b.next_due) < 0 ? colors.danger : colors.sharedDeep}>{dueLabel(b.next_due)}</Txt>
+              </View>
+            </Pressable>
+            <Pressable onPress={() => payNow(b)} disabled={pay.isPending} accessibilityRole="button"
+              accessibilityLabel={`Bayar ${b.name} ${formatRupiah(b.amount)}`}
+              style={({ pressed }) => [styles.payBtn, pressed && { opacity: 0.7 }]}>
+              <Txt variant="label" color={colors.onInk} style={{ fontFamily: fonts.bold }}>Bayar</Txt>
+            </Pressable>
+          </View>
         ))}
 
         {activeCard.key === 'shared' ? (
@@ -163,6 +202,7 @@ export default function Home() {
             {couple.data && !partner ? <InviteCard couple={couple.data} /> : null}
             {sharedSafe.spentThisMonth > 0 ? (
               <View style={{ gap: space.sm }}>
+                <Txt variant="subtitle">Siapa bayar bulan ini</Txt>
                 <SplitBar mine={mine} theirs={theirs} budget={sharedSafe.budget} />
                 <View style={styles.legend}>
                   <Legend profile={me} label="Kamu" amount={mine} color={colors.ink} />
@@ -231,14 +271,13 @@ function Legend({ profile, label, amount, color }: { profile?: Profile | null; l
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   pair: { flexDirection: 'row' },
-  switcher: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: -space.xs },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  dot: { width: 7, height: 7, borderRadius: 4 },
-  dotOn: { width: 18 },
-  addWallet: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, height: 32, paddingHorizontal: 12, borderRadius: radius.pill,
-    borderWidth: 1, borderColor: colors.border,
-  },
+  switcher: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: -space.md },
+  dots: { flexDirection: 'row', alignItems: 'center', marginLeft: -12 },
+  // Titiknya kecil, area ketuknya 44pt
+  dotHit: { minWidth: 32, height: 44, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  dotOn: { width: 20 },
+  addWallet: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, paddingLeft: 12 },
   actions: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.xs },
   action: { alignItems: 'center', gap: 6, width: 72 },
   actionIcon: {
@@ -251,7 +290,12 @@ const styles = StyleSheet.create({
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   empty: { alignItems: 'center', gap: space.xs, paddingVertical: space.xxl },
   bill: {
-    flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg, padding: space.md,
+    flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius.lg, padding: space.sm, paddingLeft: space.md,
     backgroundColor: colors.kunyitSoft, borderWidth: 1, borderColor: 'rgba(212,175,97,0.35)',
+  },
+  billMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
+  payBtn: {
+    minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: colors.ink,
+    alignItems: 'center', justifyContent: 'center',
   },
 });

@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, ErrorText, MoneyField, Screen, SectionTitle, Txt } from '@/components/ui';
 import {
   spaceOf, useBills, useDeleteBill, useGoals, usePayBill, useUpdateBill, useWallets, walletLabel,
 } from '@/features/data';
+import { confirmAction } from '@/features/dialogs';
 import { friendlyError } from '@/features/errors';
 import type { Bill, Goal } from '@/features/types';
 import { daysUntil, dueLabel, fromYmd, monthlyNeeded, nextDue } from '@/lib/bills';
@@ -16,6 +17,8 @@ import { getCategory } from '@/parser/categories';
 import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
 
 export default function Plan() {
+  // Dari Beranda: ?bill=<id>&at=<token> membuka tagihan itu
+  const { bill: focusBill, at } = useLocalSearchParams<{ bill?: string; at?: string }>();
   const bills = useBills();
   const goals = useGoals();
   const wallets = useWallets();
@@ -47,7 +50,7 @@ export default function Plan() {
       ) : (
         <View style={{ gap: space.sm }}>
           {list.map((b) => (
-            <BillRow key={b.id} bill={b} walletName={walletName(b.wallet_id)}
+            <BillRow key={b.id} bill={b} walletName={walletName(b.wallet_id)} focus={b.id === focusBill ? at : undefined}
               space={spaceOf(wallets.data, b.wallet_id)} />
           ))}
         </View>
@@ -87,36 +90,37 @@ function Empty({ emoji, title, text }: { emoji: string; title: string; text: str
   );
 }
 
-function BillRow({ bill, walletName, space: walletSpace }: { bill: Bill; walletName: string; space: 'shared' | 'private' }) {
+function BillRow({ bill, walletName, space: walletSpace, focus }: {
+  bill: Bill; walletName: string; space: 'shared' | 'private'; focus?: string;
+}) {
   const pay = usePayBill();
   const update = useUpdateBill();
   const del = useDeleteBill();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(bill.amount);
+  // Dibuka dari Beranda: tiap token `focus` baru membuka baris ini
+  const [seen, setSeen] = useState<string | undefined>();
+  if (focus && focus !== seen) {
+    setSeen(focus);
+    setOpen(true);
+  }
   const cat = getCategory(bill.category_slug);
   const n = daysUntil(bill.next_due);
   const late = n < 0;
   const dueSoon = n <= 7;
 
-  const menu = () => {
-    const skip = () => update.mutate({ id: bill.id, next_due: nextDue(bill.next_due, bill.day_of_month) });
-    const toggleAuto = () => update.mutate({ id: bill.id, auto_record: !bill.auto_record });
-    const remove = () => del.mutate(bill.id);
-    if (Platform.OS === 'web') {
-      if (window.confirm(`Hapus tagihan ${bill.name}? (Batal = lewati bulan ini)`)) remove(); else skip();
-      return;
-    }
-    Alert.alert(bill.name, `Tanggal ${bill.day_of_month} tiap bulan, ${walletName}`, [
-      { text: 'Lewati bulan ini', onPress: skip },
-      { text: bill.auto_record ? 'Jangan catat otomatis' : 'Catat otomatis', onPress: toggleAuto },
-      { text: 'Hapus tagihan', style: 'destructive', onPress: remove },
-      { text: 'Tutup', style: 'cancel' },
-    ]);
-  };
+  const skip = () => update.mutate({ id: bill.id, next_due: nextDue(bill.next_due, bill.day_of_month) });
+  const toggleAuto = () => update.mutate({ id: bill.id, auto_record: !bill.auto_record });
+  const remove = () =>
+    confirmAction('Hapus tagihan?', `${bill.name}, ${formatRupiah(bill.amount)} tiap tanggal ${bill.day_of_month}`, 'Hapus',
+      () => del.mutate(bill.id));
+  const next = fromYmd(nextDue(bill.next_due, bill.day_of_month));
 
   return (
-    <Pressable onPress={() => setOpen((v) => !v)} onLongPress={menu} delayLongPress={350}
+    <Pressable onPress={() => setOpen((v) => !v)}
+      accessibilityRole="button" accessibilityState={{ expanded: open }}
       accessibilityLabel={`${bill.name}, ${formatRupiah(bill.amount)}, ${dueLabel(bill.next_due)}`}
+      accessibilityHint="Ketuk untuk bayar atau atur tagihan"
       style={[styles.bill, late && { borderColor: 'rgba(239,122,106,0.45)' }]}>
       <View style={styles.billTop}>
         <View style={[styles.billIcon, { backgroundColor: cat.color + '24' }]}>
@@ -134,6 +138,7 @@ function BillRow({ bill, walletName, space: walletSpace }: { bill: Bill; walletN
             {bill.auto_record ? `Otomatis, ${dueLabel(bill.next_due).toLowerCase()}` : dueLabel(bill.next_due)}
           </Txt>
         </View>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted as string} />
       </View>
       {open ? (
         <View style={{ gap: space.sm }}>
@@ -143,11 +148,30 @@ function BillRow({ bill, walletName, space: walletSpace }: { bill: Bill; walletN
             color={walletColor(walletSpace).fg}
             onPress={() => pay.mutate({ id: bill.id, amount }, { onSuccess: () => setOpen(false) })} />
           <Txt variant="caption" style={{ textAlign: 'center' }}>
-            Tercatat sebagai pengeluaran, jatuh tempo berikutnya {fromYmd(nextDue(bill.next_due, bill.day_of_month)).getDate()}{' '}
-            {monthLabel(fromYmd(nextDue(bill.next_due, bill.day_of_month)))}. Tekan lama untuk opsi lain.
+            Tercatat sebagai pengeluaran, jatuh tempo berikutnya {next.getDate()} {monthLabel(next)}.
           </Txt>
+          <View style={styles.billActions}>
+            <BillAction icon="play-skip-forward-outline" label="Lewati bulan ini" onPress={skip} />
+            <BillAction icon={bill.auto_record ? 'flash-off-outline' : 'flash-outline'}
+              label={bill.auto_record ? 'Matikan otomatis' : 'Catat otomatis'} onPress={toggleAuto} />
+            <BillAction icon="trash-outline" label="Hapus" danger onPress={remove} />
+          </View>
+          <ErrorText>{update.error ? friendlyError(update.error) : del.error ? friendlyError(del.error) : null}</ErrorText>
         </View>
       ) : null}
+    </Pressable>
+  );
+}
+
+function BillAction({ icon, label, danger, onPress }: {
+  icon: React.ComponentProps<typeof Ionicons>['name']; label: string; danger?: boolean; onPress: () => void;
+}) {
+  const c = (danger ? colors.danger : colors.inkSoft) as string;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+      style={({ pressed }) => [styles.billAction, pressed && { opacity: 0.6 }]}>
+      <Ionicons name={icon} size={16} color={c} />
+      <Txt variant="label" color={c} numberOfLines={1}>{label}</Txt>
     </Pressable>
   );
 }
@@ -197,6 +221,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   billTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  billActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
+  billAction: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12,
+    borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border,
+  },
   billIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   goal: {
     gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1,

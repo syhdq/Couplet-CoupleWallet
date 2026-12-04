@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Txt } from '@/components/ui';
@@ -12,6 +13,7 @@ type Props = {
   walletType: WalletType;
   author?: Profile | null;
   isMine: boolean;
+  /** Jalan pintas: tekan lama untuk hapus. Ketuk biasa selalu membuka layar Ubah/Detail. */
   onLongPress?: () => void;
   /** Nama dompet tambahan (GoPay, DANA, …), kosong untuk dompet utama */
   walletName?: string;
@@ -28,9 +30,12 @@ export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName 
 
   return (
     <Pressable
+      onPress={() => router.push({ pathname: '/tx/[id]', params: { id: tx.id } })}
       onLongPress={onLongPress}
       delayLongPress={350}
+      accessibilityRole="button"
       accessibilityLabel={`${tx.note || cat.name}, ${formatRupiah(tx.amount)}, ${who}`}
+      accessibilityHint={isMine && !transfer ? 'Ketuk untuk mengubah atau menghapus' : 'Ketuk untuk melihat detail'}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
       <View style={[styles.icon, { backgroundColor: cat.color + '24' }]}>
         <Text style={{ fontSize: 22 }}>{cat.emoji}</Text>

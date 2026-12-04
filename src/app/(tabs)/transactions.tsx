@@ -168,7 +168,7 @@ export default function Transactions() {
         groups.map((g) => renderGroup(g, dayLabel(g.date)))
       )}
       {groups.length > 0 ? (
-        <Txt variant="caption" style={{ textAlign: 'center' }}>Tekan lama transaksimu untuk menghapusnya.</Txt>
+        <Txt variant="caption" style={{ textAlign: 'center' }}>Ketuk transaksi untuk mengubah atau menghapusnya.</Txt>
       ) : null}
     </Screen>
   );
@@ -176,7 +176,7 @@ export default function Transactions() {
 
 const styles = StyleSheet.create({
   viewToggle: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.pill, padding: 3, borderWidth: 1, borderColor: colors.border },
-  viewBtn: { width: 36, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  viewBtn: { width: 44, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   monthRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   arrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   summary: { flexDirection: 'row', alignItems: 'flex-end', paddingVertical: space.sm },

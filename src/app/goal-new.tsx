@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
-    borderRadius: radius.pill, paddingHorizontal: 12, height: 34, justifyContent: 'center',
+    borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 40, justifyContent: 'center',
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
   chipOn: { borderColor: colors.accent, backgroundColor: colors.sharedSoft },

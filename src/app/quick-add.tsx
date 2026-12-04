@@ -14,17 +14,20 @@ import { WalletChips } from '@/components/WalletChips';
 import { Pills, Txt } from '@/components/ui';
 import { mergeParse, parseWithAi } from '@/features/ai';
 import { askCouplet, assistantErrorMessage, useAssistantContext, type AiAnswer } from '@/features/assistant';
-import { useAddTransaction, useDeleteTransaction, useProfile, useWalletBalances, useWallets, walletLabel } from '@/features/data';
+import {
+  useAddTransaction, useDeleteTransaction, useMyRecentTransactions, useProfile, useWalletBalances, useWallets, walletLabel,
+} from '@/features/data';
 import { friendlyError } from '@/features/errors';
 import {
   pickReceiptPhoto, receiptDateToIso, receiptErrorMessage, scanReceipt, type ReceiptSource,
 } from '@/features/receipt';
-import type { Wallet, WalletType } from '@/features/types';
+import type { Transaction, Wallet, WalletType } from '@/features/types';
 import { dayLabel } from '@/lib/dates';
 import { useVoiceRecorder } from '@/features/useVoiceRecorder';
 import { transcribeVoice, voiceErrorMessage, MAX_VOICE_SECONDS } from '@/features/voice';
 import { isQuestion } from '@/lib/insights';
 import { digitsToNumber, formatRupiah } from '@/lib/money';
+import { recentRepeats } from '@/lib/recent';
 import { matchWallet, stripWalletName } from '@/lib/walletMatch';
 import { PICKABLE_CATEGORIES as CATEGORIES, getCategory } from '@/parser/categories';
 import { parseQuickInput, type ParsedInput } from '@/parser/parseQuickInput';
@@ -95,6 +98,23 @@ export default function QuickAdd() {
   const seq = useRef(0);
   const [thisMonth] = useState(() => new Date());
   const assistant = useAssistantContext(thisMonth, 'all');
+  const mineRecent = useMyRecentTransactions();
+  // Dari layar Pemasukan hanya tampilkan pemasukan, selain itu pengeluaran
+  const repeats = recentRepeats((mineRecent.data ?? []).filter((t) => t.kind === (incomeMode ? 'income' : 'expense')));
+
+  /** Satu ketukan: buat draft dari catatan lama (nominal, kategori, catatan & dompet sama). */
+  const repeat = (t: Transaction) => {
+    const w = wallets.data?.byId.get(t.wallet_id);
+    const id = String(++seq.current);
+    const parsed: ParsedInput = {
+      ...EMPTY, amount: t.amount, kind: t.kind, categorySlug: t.category_slug, note: t.note, confidence: 'high',
+      walletHint: w?.is_main ? w.type : null,
+    };
+    setDrafts((ds) => [...ds, {
+      id, raw: t.note || getCategory(t.category_slug).name, parsed, aiLoading: false, touched: true,
+      saving: null, saved: null, error: null, walletId: w && !w.is_main ? w.id : null,
+    }]);
+  };
 
   const patch = (id: string, p: Partial<Draft> | ((d: Draft) => Partial<Draft>)) =>
     setDrafts((ds) => ds.map((d) => (d.id === id ? { ...d, ...(typeof p === 'function' ? p(d) : p) } : d)));
@@ -293,6 +313,25 @@ export default function QuickAdd() {
           contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1, justifyContent: 'flex-end' }}
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+          {drafts.length === 0 && repeats.length > 0 ? (
+            <View style={{ gap: space.sm }}>
+              <Txt variant="label">Catat lagi</Txt>
+              <View style={styles.repeatWrap}>
+                {repeats.map((t) => {
+                  const c = getCategory(t.category_slug);
+                  return (
+                    <Pressable key={t.id} onPress={() => repeat(t)} accessibilityRole="button"
+                      accessibilityLabel={`Catat lagi ${t.note || c.name}, ${formatRupiah(t.amount)}`}
+                      style={({ pressed }) => [styles.repeatChip, pressed && { borderColor: colors.accent }]}>
+                      <Text style={{ fontSize: 16 }}>{c.emoji}</Text>
+                      <Txt variant="label" color={colors.ink} numberOfLines={1} style={{ flexShrink: 1 }}>{t.note || c.name}</Txt>
+                      <Txt variant="label" color={colors.inkSoft}>{formatRupiah(t.amount)}</Txt>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
           {drafts.map((d) => (
             <View key={d.id} style={{ gap: space.sm }}>
               {d.voice === 'follow' ? null : d.receipt ? (
@@ -452,10 +491,12 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
         </View>
         <Pressable
           onPress={() => onChange({ kind: parsed.kind === 'expense' ? 'income' : 'expense', categorySlug: parsed.kind === 'expense' ? 'pemasukan' : parsed.categorySlug === 'pemasukan' ? 'lainnya' : parsed.categorySlug })}
+          accessibilityRole="button" accessibilityLabel={`${parsed.kind === 'income' ? 'Pemasukan' : 'Pengeluaran'}, ketuk untuk ganti`}
           style={[styles.kindChip, parsed.kind === 'income' && { backgroundColor: colors.successSoft }]}>
           <Txt variant="caption" color={parsed.kind === 'income' ? colors.success : colors.inkSoft}>
             {parsed.kind === 'income' ? 'Pemasukan' : 'Pengeluaran'}
           </Txt>
+          <Ionicons name="swap-horizontal" size={13} color={(parsed.kind === 'income' ? colors.success : colors.muted) as string} />
         </Pressable>
       </View>
 
@@ -563,10 +604,18 @@ const styles = StyleSheet.create({
   savedCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg, padding: space.md + 2 },
   catIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   noteInput: { fontFamily: fonts.bold, fontSize: 17, color: colors.ink, padding: 0 },
-  kindChip: { backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 6 },
+  kindChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.pill, paddingHorizontal: 10,
+  },
+  repeatWrap: { gap: space.sm, alignItems: 'flex-start' },
+  repeatChip: {
+    flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44, maxWidth: '100%', paddingHorizontal: 14,
+    borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
+  },
   catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   catChip: {
-    borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1.5,
+    borderRadius: radius.pill, paddingHorizontal: 10, minHeight: 40, justifyContent: 'center', borderWidth: 1.5,
     borderColor: colors.border, backgroundColor: colors.surface,
   },
   amountEdit: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

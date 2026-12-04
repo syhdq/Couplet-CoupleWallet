@@ -121,6 +121,20 @@ export function useWalletBalances() {
   });
 }
 
+/** Catatan terakhir milikku (untuk chip "Catat lagi" di layar Catat). */
+export function useMyRecentTransactions() {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: ['transactions', uid, 'mine-recent'],
+    enabled: !!uid,
+    queryFn: async () =>
+      unwrap(
+        await supabase.from('transactions').select('*').eq('created_by', uid!)
+          .order('occurred_at', { ascending: false }).limit(30),
+      ) as Transaction[],
+  });
+}
+
 /** Transaksi terbaru satu dompet (semua bulan). */
 export function useWalletTransactions(walletId: string | undefined) {
   const uid = useUserId();
@@ -275,6 +289,28 @@ export function useDeleteTransaction() {
       if (typeof tx !== 'string' && tx.transfer_id) unwrap(await q.eq('transfer_id', tx.transfer_id));
       else unwrap(await q.eq('id', typeof tx === 'string' ? tx : tx.id));
     },
+    onSuccess: () => invalidateMoney(qc),
+  });
+}
+
+/** Satu transaksi (untuk layar Ubah). RLS memastikan hanya yang boleh dilihat yang kembali. */
+export function useTransaction(id: string | undefined) {
+  return useQuery({
+    queryKey: ['transactions', 'one', id],
+    enabled: !!id,
+    queryFn: async () =>
+      unwrap(await supabase.from('transactions').select('*').eq('id', id!).maybeSingle()) as Transaction | null,
+  });
+}
+
+export type TransactionPatch = Partial<Pick<Transaction, 'wallet_id' | 'kind' | 'amount' | 'category_slug' | 'note' | 'occurred_at'>>;
+
+/** Ubah transaksi. Hanya kolom yang diizinkan grant; RLS: hanya pencatatnya. */
+export function useUpdateTransaction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, patch }: { id: string; patch: TransactionPatch }) =>
+      unwrap(await supabase.from('transactions').update(patch).eq('id', id).select().single()) as Transaction,
     onSuccess: () => invalidateMoney(qc),
   });
 }

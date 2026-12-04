@@ -4,7 +4,7 @@ import { daysUntil, dueLabel, firstDue, monthlyNeeded, nextDue } from './bills';
 import { computeSafeToSpend, sumExpenses } from './budget';
 import { dailyExpenseTotals } from './calendar';
 import {
-  buildAiContext, categoryBreakdown, categoryGroups, OTHER_GROUP, isQuestion, percentChange, sameDayCutoff, totalEarned, totalSpent, type ReportTx,
+  buildAiContext, categoryBreakdown, categoryGroups, changeText, OTHER_GROUP, isQuestion, percentChange, sameDayCutoff, totalEarned, totalSpent, type ReportTx,
 } from './insights';
 import { matchWallet, stripWalletName } from './walletMatch';
 
@@ -135,5 +135,17 @@ describe('categoryGroups', () => {
     expect(g).toHaveLength(6);
     expect(g[5]).toMatchObject({ slug: OTHER_GROUP, total: 13, count: 2, slugs: ['f', 'g'] });
     expect(g[5].share).toBeCloseTo(0.13);
+  });
+});
+
+describe('changeText', () => {
+  it('memakai persen untuk perubahan kecil', () => {
+    expect(changeText(12)).toBe('12% lebih banyak dari');
+    expect(changeText(-30)).toBe('30% lebih hemat dari');
+    expect(changeText(0)).toBe('Sama dengan');
+  });
+  it('memakai "× lipat" kalau naik 100% atau lebih', () => {
+    expect(changeText(100)).toBe('2× lipat dari');
+    expect(changeText(336)).toBe('4,4× lipat dari');
   });
 });

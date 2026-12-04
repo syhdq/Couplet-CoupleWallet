@@ -84,6 +84,7 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="goal-new" />
         <Stack.Screen name="goal/[id]" />
         <Stack.Screen name="bill-new" />
+        <Stack.Screen name="tx/[id]" />
       </Stack.Protected>
     </Stack>
   );

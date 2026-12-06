@@ -76,7 +76,7 @@ export function pieces({ R, T, OPEN, AT, TILT, GAP }, size = 1024) {
   const far = Math.max(
     ...[OPEN, 360 - OPEN, 180].map((a) => { const [x, y] = polar(R, a); return Math.hypot(x - size / 2, y - size / 2); }),
   );
-  return { top, bottom, far };
+  return { top, bottom, far, cx, cy };
 }
 
 /** SVG lengkap. `scale` mengecilkan/membesarkan logo di sekitar tengah kanvas; `bg` null = transparan. */
@@ -100,7 +100,7 @@ function main() {
   mkdirSync(IMG, { recursive: true });
   mkdirSync(COMPOSER, { recursive: true });
 
-  const { far } = pieces(BASE);
+  const { far, top: topPath, bottom: bottomPath, cx, cy } = pieces(BASE);
   // Zona aman Android adaptive icon: lingkaran berdiameter 66% kanvas
   if (far > 0.33 * 1024) throw new Error(`Logo keluar dari zona aman Android (${f(far)} > ${f(0.33 * 1024)})`);
 
@@ -110,6 +110,15 @@ function main() {
   writeFileSync(join(IMG, 'logo.svg'), logo);
   writeFileSync(join(COMPOSER, 'logo.svg'), svg({ scale: IOS }));
   console.log(`logo.svg                         vektor, titik terjauh ${f(far)} dari pusat (batas aman ${f(0.33 * 1024)})`);
+
+  // Tanda logo di dalam app (react-native-svg): path yang sama, viewBox dipangkas rapat ke huruf C
+  const rad = (a) => (a * Math.PI) / 180;
+  const box = { x: cx - BASE.R, y: cy - BASE.R, w: BASE.R + BASE.R * Math.cos(rad(BASE.OPEN)), h: 2 * BASE.R };
+  writeFileSync(join(ROOT, 'src/components/logo.generated.ts'),
+    `// Dibuat otomatis oleh scripts/gen-logo.mjs (npm run logo). Jangan diedit tangan.\n`
+    + `export const LOGO = {\n  viewBox: '${f(box.x)} ${f(box.y)} ${f(box.w)} ${f(box.h)}',\n  aspect: ${f(box.w / box.h)},\n`
+    + `  top: '${topPath}',\n  bottom: '${bottomPath}',\n} as const;\n`);
+  console.log('logo.generated.ts                tanda logo untuk di dalam app');
 
   png('icon.png', svg({ bg: SLATE, scale: IOS }), 1024);
   png('android-icon-background.png', `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="${SLATE}"/></svg>`, 1024);

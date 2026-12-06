@@ -3,8 +3,9 @@ import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View, type TextInputInstance } from 'react-native';
 
 import { Ph } from '@/components/Icon';
-import { BackButton, Button, ErrorText, Field, Screen, Txt } from '@/components/ui';
+import { BackButton, Button, ErrorText, Field, PasswordField, Screen, Txt } from '@/components/ui';
 import { friendlyError } from '@/features/errors';
+import { hapticWarn } from '@/lib/haptics';
 import { supabase } from '@/lib/supabase';
 import { colors, space } from '@/theme/tokens';
 
@@ -33,7 +34,7 @@ export default function SignUp() {
       options: { data: { display_name: name.trim() } },
     });
     setLoading(false);
-    if (error) return setError(friendlyError(error));
+    if (error) { hapticWarn(); return setError(friendlyError(error)); }
     // Jika "Confirm email" aktif di Supabase, session belum ada sampai email dikonfirmasi
     if (!data.session) setNeedsConfirm(true);
   };
@@ -68,10 +69,10 @@ export default function SignUp() {
         <Field ref={emailRef} label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false}
           keyboardType="email-address" autoComplete="email" textContentType="emailAddress" placeholder="nama@email.com"
           returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passRef.current?.focus()} />
-        <Field ref={passRef} label="Password" value={password} onChangeText={setPassword} secureTextEntry hint="Minimal 6 karakter"
+        <PasswordField ref={passRef} label="Password" value={password} onChangeText={setPassword} hint="Minimal 6 karakter"
           autoComplete="new-password" textContentType="newPassword" placeholder="••••••"
           returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => confirmRef.current?.focus()} />
-        <Field ref={confirmRef} label="Ulangi password" value={confirm} onChangeText={setConfirm} secureTextEntry
+        <PasswordField ref={confirmRef} label="Ulangi password" value={confirm} onChangeText={setConfirm}
           error={mismatch ? 'Password belum sama' : null}
           autoComplete="new-password" textContentType="newPassword" placeholder="••••••"
           returnKeyType="done" onSubmitEditing={submit} />

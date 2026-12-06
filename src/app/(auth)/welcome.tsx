@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Ph, type PhName } from '@/components/Icon';
+import { LogoMark } from '@/components/Logo';
 import { Button, Grain, Txt } from '@/components/ui';
 import { colors, radius, space } from '@/theme/tokens';
 
@@ -17,10 +18,8 @@ export default function Welcome() {
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <Grain />
       <View style={styles.hero}>
-        {/* Dua lingkaran yang saling menumpuk: kamu & pasangan */}
         <View style={styles.pair}>
-          <View style={[styles.dot, { backgroundColor: colors.shared }]} />
-          <View style={[styles.dot, styles.dotRight, { backgroundColor: colors.private }]} />
+          <LogoMark size={64} />
         </View>
         <Txt variant="hero" style={{ fontSize: 44, lineHeight: 50 }}>Satu dompet,{'\n'}dua orang.</Txt>
         <Txt variant="body" color={colors.inkSoft} style={{ fontSize: 16, lineHeight: 23 }}>
@@ -57,8 +56,6 @@ const styles = StyleSheet.create({
   },
   hero: { gap: space.md, marginTop: space.xl },
   pair: { flexDirection: 'row', marginBottom: space.md },
-  dot: { width: 56, height: 56, borderRadius: 28, borderWidth: 4, borderColor: colors.bg },
-  dotRight: { marginLeft: -18 },
   point: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
   tile: { width: 46, height: 46, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

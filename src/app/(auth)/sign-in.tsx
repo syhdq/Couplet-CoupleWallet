@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, View, type TextInputInstance } from 'react-native';
 
-import { BackButton, Button, ErrorText, Field, Screen, Txt } from '@/components/ui';
+import { LogoMark } from '@/components/Logo';
+import { PressScale } from '@/components/PressScale';
+import { BackButton, Button, ErrorText, Field, PasswordField, Screen, Txt } from '@/components/ui';
 import { friendlyError } from '@/features/errors';
+import { hapticWarn } from '@/lib/haptics';
 import { supabase } from '@/lib/supabase';
 import { colors, space } from '@/theme/tokens';
 
@@ -12,13 +15,15 @@ export default function SignIn() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const passRef = useRef<TextInputInstance>(null);
 
   const submit = async () => {
+    if (!email.trim() || !password || loading) return;
     setLoading(true);
     setError(null);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setLoading(false);
-    if (error) setError(friendlyError(error));
+    if (error) { hapticWarn(); setError(friendlyError(error)); }
     // Sukses → gerbang di root layout otomatis pindah layar
   };
 
@@ -27,13 +32,20 @@ export default function SignIn() {
       <Screen>
         <BackButton onPress={() => router.back()} />
         <View style={{ gap: space.xs, marginTop: space.md }}>
-          <Txt variant="display">Masuk lagi</Txt>
+          <LogoMark size={52} />
+          <Txt variant="display" style={{ marginTop: space.sm }}>Masuk lagi</Txt>
           <Txt color={colors.inkSoft}>Catatan kalian sudah menunggu.</Txt>
         </View>
-        <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none"
-          keyboardType="email-address" autoComplete="email" textContentType="emailAddress" placeholder="nama@email.com" />
-        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry
-          autoComplete="current-password" textContentType="password" placeholder="••••••" onSubmitEditing={submit} />
+        <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false}
+          keyboardType="email-address" autoComplete="email" textContentType="emailAddress" placeholder="nama@email.com"
+          returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passRef.current?.focus()} />
+        <PasswordField ref={passRef} label="Password" value={password} onChangeText={setPassword}
+          autoComplete="current-password" textContentType="password" placeholder="••••••"
+          returnKeyType="done" onSubmitEditing={submit} />
+        <PressScale onPress={() => router.push('/forgot-password')} accessibilityRole="link" hitSlop={8} dim={0.7}
+          style={{ alignSelf: 'flex-end', marginTop: -space.xs }}>
+          <Txt variant="label" color={colors.accent}>Lupa password?</Txt>
+        </PressScale>
         <ErrorText>{error}</ErrorText>
         <Button title="Masuk" loading={loading} disabled={!email || !password} onPress={submit} />
         <Button title="Belum punya akun? Buat akun" variant="ghost" onPress={() => router.replace('/sign-up')} />

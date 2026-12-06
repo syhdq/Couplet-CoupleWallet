@@ -13,6 +13,7 @@ import { Button, Txt } from '@/components/ui';
 import { useCouple, useProfile, useRealtimeSync } from '@/features/data';
 import { friendlyError, rawError } from '@/features/errors';
 import { startOffline } from '@/features/offline';
+import { useRecovering } from '@/features/recovery';
 import { queryClient } from '@/features/queryClient';
 import { Toaster } from '@/components/Toaster';
 import { SessionProvider, useSession } from '@/features/session';
@@ -47,7 +48,9 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
   // Antrean catatan offline: muat dari HP, kirim saat koneksi kembali
   useEffect(() => startOffline(), []);
 
-  const signedIn = !!session;
+  // Sedang atur ulang password: sesi sudah ada, tapi tetap di alur masuk sampai password baru tersimpan
+  const recovering = useRecovering();
+  const signedIn = !!session && !recovering;
   const dataReady = !signedIn || (profile.isFetched && couple.isFetched);
   const ready = fontsLoaded && !loading && dataReady;
 

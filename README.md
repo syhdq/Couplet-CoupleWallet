@@ -14,6 +14,19 @@ Arsitektur lengkap: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 Dashboard Supabase → **Authentication → Sign In / Providers → Email** → matikan **Confirm email** → Save.
 (Supaya bisa langsung masuk setelah daftar. Aktifkan lagi sebelum rilis publik.)
 
+### a2. Email "Lupa password" (kode 6 angka)
+Layar **Lupa password?** mengirim kode ke email, bukan tautan, jadi tidak perlu deep link. Supaya kodenya ikut terkirim:
+Dashboard Supabase → **Authentication → Emails → Templates → Reset Password**, ubah isinya jadi misalnya:
+
+```html
+<h2>Kode atur ulang password Couplet</h2>
+<p>Masukkan kode ini di aplikasi: <b>{{ .Token }}</b></p>
+<p>Kode berlaku sebentar dan hanya bisa dipakai sekali. Abaikan email ini jika bukan kamu yang meminta.</p>
+```
+
+Catatan: pengiriman email bawaan Supabase dibatasi sangat ketat (hanya beberapa email per jam) dan hanya ke anggota tim proyek.
+Untuk dipakai orang lain, pasang SMTP sendiri di **Authentication → Emails → SMTP Settings**.
+
 ### b. Jalankan migration database
 Pilih salah satu:
 

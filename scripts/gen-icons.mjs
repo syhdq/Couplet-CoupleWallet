@@ -25,7 +25,7 @@ const NAMES = [
   // navigasi & aksi
   'flag', 'chart-pie', 'plus', 'trash', 'microphone', 'camera', 'stop', 'backspace', 'x', 'x-circle', 'check',
   'pencil-simple', 'caret-left', 'caret-right', 'caret-down', 'caret-up', 'arrow-up', 'arrow-down', 'arrow-counter-clockwise',
-  'arrow-right', 'trend-up', 'trend-down', 'dots-three', 'list-bullets', 'skip-forward', 'lightning', 'lightning-slash', 'clock', 'tag', 'bell', 'gear-six', 'sun', 'moon', 'shield-check',
+  'arrow-right', 'trend-up', 'trend-down', 'dots-three', 'list-bullets', 'skip-forward', 'lightning', 'lightning-slash', 'clock', 'tag', 'bell', 'gear-six', 'sun', 'moon', 'shield-check', 'eye', 'eye-slash',
 ];
 
 const out = {};

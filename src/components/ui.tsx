@@ -187,20 +187,44 @@ export function BackButton({ onPress }: { onPress: () => void }) {
 }
 
 // ───────────────────────── Field ────────────────────────
-export function Field({ label, hint, error, style, onFocus, onBlur, ...rest }: TextInputProps & { label?: string; hint?: string; error?: string | null; ref?: Ref<TextInputInstance> }) {
+type FieldProps = TextInputProps & { label?: string; hint?: string; error?: string | null; ref?: Ref<TextInputInstance>; trailing?: ReactNode };
+
+export function Field({ label, hint, error, trailing, style, onFocus, onBlur, ...rest }: FieldProps) {
   // Kolom aktif: cincin fokus biru yang lembut dan selalu terlihat
   const [focus, setFocus] = useState(false);
   return (
     <View style={{ gap: space.sm }}>
       {label ? <Txt variant="label">{label}</Txt> : null}
-      <TextInput placeholderTextColor={colors.muted} maxFontSizeMultiplier={INPUT_FONT_CAP}
-        style={[styles.field, focus && styles.fieldFocus, !!error && styles.fieldError, style]}
-        accessibilityHint={error ?? undefined}
-        onFocus={(e) => { setFocus(true); onFocus?.(e); }}
-        onBlur={(e) => { setFocus(false); onBlur?.(e); }} {...rest} />
+      <View>
+        <TextInput placeholderTextColor={colors.muted} maxFontSizeMultiplier={INPUT_FONT_CAP}
+          style={[styles.field, focus && styles.fieldFocus, !!error && styles.fieldError, trailing ? { paddingRight: 52 } : null, style]}
+          accessibilityHint={error ?? undefined}
+          onFocus={(e) => { setFocus(true); onFocus?.(e); }}
+          onBlur={(e) => { setFocus(false); onBlur?.(e); }} {...rest} />
+        {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+      </View>
       {error ? <Txt variant="caption" color={colors.danger} accessibilityLiveRegion="polite">{error}</Txt>
         : hint ? <Txt variant="caption">{hint}</Txt> : null}
     </View>
+  );
+}
+
+/** Kolom password dengan tombol lihat/sembunyikan. Sembunyi adalah keadaan awal. */
+export function PasswordField(props: Omit<FieldProps, 'secureTextEntry' | 'trailing'>) {
+  const [show, setShow] = useState(false);
+  return (
+    <Field
+      {...props}
+      secureTextEntry={!show}
+      autoCapitalize="none"
+      autoCorrect={false}
+      trailing={(
+        <Pressable onPress={() => setShow((v) => !v)} hitSlop={6} accessibilityRole="button"
+          accessibilityLabel={show ? 'Sembunyikan password' : 'Tampilkan password'} style={styles.eye}>
+          <Ph name={show ? 'eye-slash' : 'eye'} size={22} color={colors.muted as string} />
+        </Pressable>
+      )}
+    />
   );
 }
 
@@ -329,6 +353,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular, fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.border,
     borderTopColor: 'rgba(0,0,0,0.35)',
   },
+  trailing: { position: 'absolute', right: 0, top: 0, height: 52, width: 52, alignItems: 'center', justifyContent: 'center' },
+  eye: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   fieldError: { borderColor: colors.danger, borderTopColor: colors.danger },
   fieldFocus: {
     borderColor: colors.accent, borderTopColor: colors.accent,

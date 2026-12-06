@@ -503,11 +503,11 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
             style={styles.noteInput}
           />
           <Pressable onPress={() => setPickCategory((v) => !v)} hitSlop={6} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <Txt variant="caption" color={colors.accent}>{cat.name} ▾</Txt>
+            <Txt variant="caption" color={colors.accent} numberOfLines={1} style={{ flexShrink: 0 }}>{cat.name} ▾</Txt>
             {draft.aiLoading ? (
-              <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+              <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', flexShrink: 1, minWidth: 0 }}>
                 <ActivityIndicator size="small" color={colors.muted} />
-                <Txt variant="caption">{draft.receipt ? 'Membaca struk…' : 'AI sedang membaca…'}</Txt>
+                <Txt variant="caption" numberOfLines={1} style={{ flexShrink: 1 }}>Membaca…</Txt>
               </View>
             ) : null}
           </Pressable>

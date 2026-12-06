@@ -147,6 +147,11 @@ scripts/            gen-icons.mjs: membuat src/components/phosphor.generated.ts
 hormati setelan "kurangi gerak"). Preset masuk/keluar daftar ada di `src/lib/motion.ts`, getaran satu pintu di `src/lib/haptics.ts` (satu getaran
 per kejadian: pilih pil, simpan, bayar tagihan, hapus). Pindah tab sengaja tanpa animasi geser karena dipakai puluhan kali sehari.
 
+**Logo.** "Split C": huruf C tebal yang dibelah satu celah diagonal, busur atas krem (Bersama) dan bawah baja (Pribadi), di atas slate. Sumber vektornya
+`assets/images/logo.svg`; semua aset (`icon.png`, ikon adaptif & monokrom Android, `splash-icon.png`, `favicon.png`, lapisan `assets/expo.icon` untuk iOS)
+dibuat ulang dengan `npm run logo` (`scripts/gen-logo.mjs`, geometri dan warnanya di bagian atas skrip). Ikon & splash hanya berubah setelah build
+native baru (`eas build` / `expo prebuild`); Expo Go tetap memakai ikonnya sendiri.
+
 **Ikon.** App memakai [Phosphor Icons](https://phosphoricons.com) (MIT), digambar dengan `react-native-svg` lewat komponen `Ph`
 di `src/components/Icon.tsx`. Hanya ikon yang tercantum di `scripts/gen-icons.mjs` yang ikut ke app. Mau ikon baru: cari namanya di
 phosphoricons.com, tambahkan ke daftar `NAMES`, lalu jalankan `npm run icons`. Ikon kategori dan jenis dompet dipetakan di `Icon.tsx`

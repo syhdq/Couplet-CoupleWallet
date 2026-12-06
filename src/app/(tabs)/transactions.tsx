@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import Animated from 'react-native-reanimated';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { CATEGORY_ICON, Ph, readableOn } from '@/components/Icon';
@@ -13,6 +14,8 @@ import type { Transaction, WalletType } from '@/features/types';
 import { addMonths, dayKey, dayLabel, isSameMonth, monthLabel, monthName } from '@/lib/dates';
 import { isEarning, isSpending } from '@/lib/budget';
 import { formatRupiah } from '@/lib/money';
+import { hapticHeavy } from '@/lib/haptics';
+import { leave, reflow } from '@/lib/motion';
 import { parseMonthParam, searchMatcher } from '@/lib/search';
 import { getCategory, isCategorySlug, type CategorySlug } from '@/parser/categories';
 import { confirmAction } from '@/features/dialogs';
@@ -84,7 +87,7 @@ export default function Transactions() {
     if (t.created_by !== uid) return showToast('Hanya pencatatnya yang bisa menghapus transaksi ini.');
     const label = `${t.note || 'Transaksi'}, ${formatRupiah(t.amount)}${t.transfer_id ? '. Kedua sisi pindah saldo ikut terhapus.' : ''}`;
     confirmAction('Hapus transaksi?', label, 'Hapus',
-      () => del.mutate(t, { onSuccess: () => toastDeleted(t), onError: (e) => showToast(friendlyError(e)) }));
+      () => del.mutate(t, { onSuccess: () => { hapticHeavy(); toastDeleted(t); }, onError: (e) => showToast(friendlyError(e)) }));
   };
 
   const isCurrentMonth = isSameMonth(month, new Date());
@@ -107,11 +110,12 @@ export default function Transactions() {
         {g.out > 0 ? <Txt variant="amount" color={colors.muted}>−{formatRupiah(g.out)}</Txt> : null}
       </View>
       {g.items.map((t, i) => (
-        <View key={t.id}>
+        // Saat mencari/menyaring daftar berubah tiap ketukan: tanpa animasi. Menutup celah hanya saat menghapus.
+        <Animated.View key={t.id} layout={narrowed ? undefined : reflow} exiting={narrowed ? undefined : leave}>
           {i > 0 ? <Divider inset={60} /> : null}
           <TxRow tx={t} walletType={typeOf(t)} author={profiles.get(t.created_by)}
             isMine={t.created_by === uid} onLongPress={() => confirmDelete(t)} walletName={extraName(t.wallet_id)} />
-        </View>
+        </Animated.View>
       ))}
     </View>
   );

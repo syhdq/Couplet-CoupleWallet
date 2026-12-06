@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AvatarGlyph, CategoryIcon, Ph } from '@/components/Icon';
+import { PressScale } from '@/components/PressScale';
 import { Txt } from '@/components/ui';
 import { useOffline } from '@/features/offline';
 import { showToast } from '@/features/toast';
@@ -32,7 +33,7 @@ export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName 
   const who = walletType === 'private' ? 'Pribadi' : isMine ? 'Kamu' : author?.display_name ?? 'Pasangan';
 
   return (
-    <Pressable
+    <PressScale
       onPress={() => (pending
         ? showToast('Catatan ini menunggu sinyal. Bisa diubah setelah terkirim, atau tekan lama untuk menghapus.')
         : router.push({ pathname: '/tx/[id]', params: { id: tx.id } }))}
@@ -41,7 +42,8 @@ export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName 
       accessibilityRole="button"
       accessibilityLabel={`${tx.note || cat.name}, ${formatRupiah(tx.amount)}, ${who}${pending ? ', menunggu dikirim' : ''}`}
       accessibilityHint={isMine && !transfer ? 'Ketuk untuk mengubah atau menghapus' : 'Ketuk untuk melihat detail'}
-      style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
+      scale={0.985} dim={0.7}
+      style={styles.row}>
       <View style={[styles.icon, { backgroundColor: cat.color + '24' }]}>
         <CategoryIcon slug={cat.slug} color={cat.color} size={24} />
         <View style={[styles.badge, { backgroundColor: wc.bg }]}>
@@ -67,7 +69,7 @@ export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName 
           </View>
         ) : <Txt variant="caption">{timeLabel(new Date(tx.occurred_at))}</Txt>}
       </View>
-    </Pressable>
+    </PressScale>
   );
 }
 

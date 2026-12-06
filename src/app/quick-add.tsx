@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
@@ -6,9 +5,13 @@ import {
   ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type ScrollViewInstance,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CATEGORY_ICON, CategoryIcon, IconLabel, Ph, readableOn } from '@/components/Icon';
+import { PressScale } from '@/components/PressScale';
+import { hapticSuccess, hapticTap } from '@/lib/haptics';
+import { enterUp, leave, reflow, swapIn } from '@/lib/motion';
 import { AmountWarning } from '@/components/AmountWarning';
 import { SpeedKeypad } from '@/components/SpeedKeypad';
 import { WalletChips } from '@/components/WalletChips';
@@ -63,11 +66,7 @@ const EMPTY: ParsedInput = {
   amount: null, kind: 'expense', categorySlug: 'lainnya', note: '', walletHint: null, confidence: 'low', assumedThousands: false,
 };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const haptic = (kind: 'success' | 'light') => {
-  if (Platform.OS === 'web') return;
-  if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-};
+const haptic = (kind: 'success' | 'light') => (kind === 'success' ? hapticSuccess() : hapticTap());
 
 /** Contoh kalimat untuk layar Catat yang masih kosong: mengajarkan format tanpa tutorial. */
 const EXPENSE_EXAMPLES = ['kopi 35rb', 'martabak 45rb pakai gopay', 'bensin goceng'];
@@ -354,7 +353,7 @@ export default function QuickAdd() {
             </View>
           ) : null}
           {drafts.map((d) => (
-            <View key={d.id} style={{ gap: space.sm }}>
+            <Animated.View key={d.id} entering={enterUp} exiting={leave} layout={reflow} style={{ gap: space.sm }}>
               {d.voice === 'follow' ? null : d.receipt ? (
                 <Image source={{ uri: d.receipt.uri }} style={styles.receiptThumb} accessibilityLabel="Foto struk" />
               ) : d.voice ? (
@@ -395,7 +394,7 @@ export default function QuickAdd() {
                 onUndo={() => undo(d)}
               />
               )}
-            </View>
+            </Animated.View>
           ))}
         </ScrollView>
 
@@ -477,19 +476,19 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
     const c = walletColor(draft.saved.wallet);
     const queued = pendingIds.has(draft.saved.txId);
     return (
-      <View style={[styles.savedCard, { backgroundColor: c.bg }]}>
+      <Animated.View key="saved" entering={swapIn} style={[styles.savedCard, { backgroundColor: c.bg }]}>
         <Ph name="check-circle" size={22} weight="fill" color={c.deep} />
         <View style={{ flex: 1 }}>
           <Txt variant="heading" color={c.deep}>{queued ? `Disimpan di HP untuk ${draft.saved.name}` : `Tersimpan di ${draft.saved.name}`}</Txt>
           <Txt variant="caption">{parsed.note || cat.name}, {formatRupiah(parsed.amount ?? 0)}</Txt>
         </View>
         <Pressable onPress={onUndo} hitSlop={10}><Txt variant="label" color={colors.accent}>Urungkan</Txt></Pressable>
-      </View>
+      </Animated.View>
     );
   }
 
   return (
-    <View style={styles.card}>
+    <View key="card" style={styles.card}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <Pressable onPress={() => setPickCategory((v) => !v)} style={[styles.catIcon, { backgroundColor: cat.color + '22' }]}
           accessibilityLabel="Ganti kategori">
@@ -579,15 +578,14 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
           const c = walletColor(w);
           const primary = w === defaultWallet && !draft.walletId;
           return (
-            <Pressable
+            <PressScale
               key={w}
               disabled={!parsed.amount || !!draft.saving}
               onPress={() => onSave(w)}
-              style={({ pressed }) => [
+              style={[
                 styles.walletBtn,
                 primary ? { backgroundColor: c.fg } : { backgroundColor: c.bg },
                 (!parsed.amount) && { opacity: 0.4 },
-                pressed && { transform: [{ scale: 0.97 }] },
               ]}>
               {draft.saving && draft.saving === mainIds[w] ? (
                 <ActivityIndicator color={primary ? colors.onInk : c.fg} />
@@ -598,7 +596,7 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
                   </Txt>
                 </IconLabel>
               )}
-            </Pressable>
+            </PressScale>
           );
         })}
       </View>

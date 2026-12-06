@@ -7,6 +7,8 @@ import {
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 
 import { AvatarGlyph, IconLabel, Ph, type PhName } from '@/components/Icon';
+import { PressScale } from '@/components/PressScale';
+import { hapticSelect } from '@/lib/haptics';
 import { flush, useOffline } from '@/features/offline';
 import { colors, isLight, DOCK_GAP, DOCK_HEIGHT, edge, fonts, radius, shadow, space } from '@/theme/tokens';
 
@@ -147,16 +149,16 @@ export function Button({ title, variant = 'primary', loading, icon, style, color
     primary: glossy ? colors.onPrimary : colors.onInk, secondary: colors.ink, ghost: color ?? colors.inkSoft, danger: colors.danger,
   }[variant];
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       disabled={disabled || loading}
-      style={({ pressed }) => [
+      dim={0.92}
+      style={[
         styles.button,
         { backgroundColor: bg, opacity: disabled ? 0.4 : 1 },
         variant === 'primary' && styles.buttonRaised,
         glossy && styles.buttonGlossy,
         variant === 'secondary' && styles.buttonOutline,
-        pressed && { transform: [{ scale: 0.97 }], opacity: 0.92 },
         style,
       ]}
       {...rest}>
@@ -171,16 +173,16 @@ export function Button({ title, variant = 'primary', loading, icon, style, color
           {icon ? `${icon}  ` : ''}{title}
         </Txt>
       )}
-    </Pressable>
+    </PressScale>
   );
 }
 
 /** Tombol kembali bulat, dipakai di layar non-tab. */
 export function BackButton({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} hitSlop={12} style={styles.back} accessibilityRole="button" accessibilityLabel="Kembali">
+    <PressScale onPress={onPress} hitSlop={12} scale={0.92} style={styles.back} accessibilityRole="button" accessibilityLabel="Kembali">
       <Ph name="caret-left" size={22} color={colors.ink as string} weight="bold" />
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -242,9 +244,10 @@ export function Pills<T extends string>({
         // Tanpa warna khusus: pil aktif biru baja (teks putih); dengan warna: isian terang (teks gelap)
         const tint = o.tint ?? colors.primary;
         return (
-          <Pressable
+          <PressScale
             key={o.value}
-            onPress={() => onChange(o.value)}
+            onPress={() => { if (!active) hapticSelect(); onChange(o.value); }}
+            scale={0.95} dim={1} also={['backgroundColor', 'borderColor']}
             style={[styles.pill, active ? [{ backgroundColor: tint }, styles.pillOn, !o.tint && { borderColor: colors.primaryEdge }] : null]}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}>
@@ -253,7 +256,7 @@ export function Pills<T extends string>({
               const label = <Txt variant="label" color={ink} style={active ? { fontFamily: fonts.semibold } : null}>{o.label}</Txt>;
               return o.icon ? <IconLabel icon={o.icon} color={ink} weight={active ? 'fill' : 'regular'} size={16} gap={6}>{label}</IconLabel> : label;
             })()}
-          </Pressable>
+          </PressScale>
         );
       })}
     </View>

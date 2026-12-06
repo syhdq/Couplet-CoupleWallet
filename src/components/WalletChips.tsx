@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Ph, ProviderIcon, readableOn } from '@/components/Icon';
+import { PressScale } from '@/components/PressScale';
 import { Txt } from '@/components/ui';
 import type { Wallet } from '@/features/types';
 import { formatCompact } from '@/lib/money';
@@ -35,17 +36,16 @@ export function WalletChips({
           const p = getProvider(w.provider);
           const bal = balances?.get(w.id);
           return (
-            <Pressable
+            <PressScale
               key={w.id}
               disabled={disabled}
               onPress={() => onPick(w)}
               accessibilityRole="button"
               accessibilityLabel={`Simpan ke ${w.name}${w.type === 'shared' ? ', bersama' : ', pribadi'}`}
-              style={({ pressed }) => [
+              style={[
                 styles.chip,
                 on && { backgroundColor: colors.accent, borderColor: colors.accent },
                 (disabled || dimmed) && { opacity: 0.4 },
-                pressed && { transform: [{ scale: 0.97 }] },
               ]}>
               {savingId === w.id ? (
                 <ActivityIndicator size="small" color={on ? colors.onAccent : colors.accent} />
@@ -59,7 +59,7 @@ export function WalletChips({
                   <Ph name={w.type === 'private' ? 'lock-simple' : 'heart'} size={12} weight="fill" color={on ? colors.onAccentMuted : colors.muted} />
                 </>
               )}
-            </Pressable>
+            </PressScale>
           );
         })}
       </ScrollView>

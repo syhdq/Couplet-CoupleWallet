@@ -14,6 +14,7 @@ import { daysUntil, dueLabel, fromYmd, monthlyNeeded, nextDue } from '@/lib/bill
 import { monthLabel } from '@/lib/dates';
 import { formatCompact, formatRupiah } from '@/lib/money';
 import { getCategory } from '@/parser/categories';
+import { hapticSuccess } from '@/lib/haptics';
 import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
 
 export default function Plan() {
@@ -102,7 +103,7 @@ function BillRow({ bill, walletName, space: walletSpace, focus }: {
   const payBill = () => {
     setPayTried(true);
     if (amount <= 0) return;
-    pay.mutate({ id: bill.id, amount }, { onSuccess: (txId) => { setOpen(false); toastBillPaid(bill, amount, txId, walletName); } });
+    pay.mutate({ id: bill.id, amount }, { onSuccess: (txId) => { hapticSuccess(); setOpen(false); toastBillPaid(bill, amount, txId, walletName); } });
   };
   // Dibuka dari Beranda: tiap token `focus` baru membuka baris ini
   const [seen, setSeen] = useState<string | undefined>();

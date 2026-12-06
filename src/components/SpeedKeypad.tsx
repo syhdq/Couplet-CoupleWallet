@@ -1,8 +1,9 @@
-import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { CategoryIcon, IconLabel, Ph } from '@/components/Icon';
+import { PressScale } from '@/components/PressScale';
+import { hapticSuccess, hapticTap, hapticWarn } from '@/lib/haptics';
 import { Txt, useFocusRing } from '@/components/ui';
 import { WalletChips } from '@/components/WalletChips';
 import { useOffline } from '@/features/offline';
@@ -24,11 +25,7 @@ const KEYS = [
   ['000', '0', '⌫', '+'],
 ];
 
-const haptic = (kind: 'tap' | 'success') => {
-  if (Platform.OS === 'web') return;
-  if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-};
+const haptic = (kind: 'tap' | 'success') => (kind === 'success' ? hapticSuccess() : hapticTap());
 
 type Saved = { wallet: WalletType; name: string; txId: string; label: string };
 
@@ -85,7 +82,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
   const save = (w: Wallet | null | undefined) => {
     if (!valid) {
       setNudge(true);
-      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      hapticWarn();
       return;
     }
     if (!w) return;
@@ -239,14 +236,11 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
             const primary = w === defaultWallet && !highlightId;
             const target = w === 'shared' ? wallets.data?.shared : wallets.data?.private;
             return (
-              <Pressable
+              <PressScale
                 key={w}
                 disabled={!!saving}
                 onPress={() => save(target)}
-                style={({ pressed }) => [
-                  styles.save, { backgroundColor: primary ? c.fg : c.bg },
-                  !valid && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.97 }] },
-                ]}>
+                style={[styles.save, { backgroundColor: primary ? c.fg : c.bg }, !valid && { opacity: 0.4 }]}>
                 {saving && saving === target?.id ? (
                   <ActivityIndicator color={primary ? colors.onInk : c.fg} />
                 ) : (
@@ -256,7 +250,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
                     </Txt>
                   </IconLabel>
                 )}
-              </Pressable>
+              </PressScale>
             );
           })}
         </View>

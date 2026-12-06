@@ -143,6 +143,10 @@ supabase/           migrations (skema + RLS), Edge Function parse-expense, scan-
 scripts/            gen-icons.mjs: membuat src/components/phosphor.generated.ts
 ```
 
+**Gerak & getaran.** Umpan tekan lewat `PressScale` (`src/components/PressScale.tsx`: mengecil 90ms, kembali 180ms, transisi CSS Reanimated di thread UI,
+hormati setelan "kurangi gerak"). Preset masuk/keluar daftar ada di `src/lib/motion.ts`, getaran satu pintu di `src/lib/haptics.ts` (satu getaran
+per kejadian: pilih pil, simpan, bayar tagihan, hapus). Pindah tab sengaja tanpa animasi geser karena dipakai puluhan kali sehari.
+
 **Ikon.** App memakai [Phosphor Icons](https://phosphoricons.com) (MIT), digambar dengan `react-native-svg` lewat komponen `Ph`
 di `src/components/Icon.tsx`. Hanya ikon yang tercantum di `scripts/gen-icons.mjs` yang ikut ke app. Mau ikon baru: cari namanya di
 phosphoricons.com, tambahkan ke daftar `NAMES`, lalu jalankan `npm run icons`. Ikon kategori dan jenis dompet dipetakan di `Icon.tsx`

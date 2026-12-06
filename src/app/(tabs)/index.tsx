@@ -20,6 +20,7 @@ import { useUserId } from '@/features/session';
 import { showToast } from '@/features/toast';
 import type { Bill, Profile, WalletType } from '@/features/types';
 import { daysUntil, dueLabel } from '@/lib/bills';
+import { leave, reflow } from '@/lib/motion';
 import { computeSafeToSpend, sumExpenses, unpaidBillsThisMonth } from '@/lib/budget';
 import { longDateLabel } from '@/lib/dates';
 import { formatCompact, formatRupiah } from '@/lib/money';
@@ -255,11 +256,11 @@ export default function Home() {
         ) : (
           <View>
             {activeTxs.slice(0, 6).map((t, i) => (
-              <View key={t.id}>
+              <Animated.View key={t.id} layout={reflow} exiting={leave}>
                 {i > 0 ? <Divider inset={60} /> : null}
                 <TxRow tx={t} walletType={active} author={profilesById.get(t.created_by)} isMine={t.created_by === uid}
                   walletName={extraName(t.wallet_id)} />
-              </View>
+              </Animated.View>
             ))}
           </View>
         )}

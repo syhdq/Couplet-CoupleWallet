@@ -17,6 +17,8 @@ const NAMES = [
   'heart', 'lock-simple', 'device-mobile', 'bank', 'money', 'coins', 'wallet',
   // target tabungan
   'lifebuoy', 'airplane-tilt', 'house-line', 'graduation-cap', 'diamond', 'target', 'car', 'laptop', 'mosque', 'umbrella-simple',
+  // avatar profil (tanpa wajah)
+  'user', 'leaf', 'flower-lotus', 'moon', 'star', 'mountains', 'planet', 'butterfly', 'anchor', 'paw-print',
   // layar & status
   'chat-circle-text', 'calculator', 'key', 'envelope-simple', 'magnifying-glass', 'calendar-blank', 'plant',
   'check-circle', 'confetti', 'users-three', 'cloud-arrow-up', 'cloud-slash', 'info', 'warning-circle',

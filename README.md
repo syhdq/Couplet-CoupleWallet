@@ -146,7 +146,7 @@ scripts/            gen-icons.mjs: membuat src/components/phosphor.generated.ts
 **Ikon.** App memakai [Phosphor Icons](https://phosphoricons.com) (MIT), digambar dengan `react-native-svg` lewat komponen `Ph`
 di `src/components/Icon.tsx`. Hanya ikon yang tercantum di `scripts/gen-icons.mjs` yang ikut ke app. Mau ikon baru: cari namanya di
 phosphoricons.com, tambahkan ke daftar `NAMES`, lalu jalankan `npm run icons`. Ikon kategori dan jenis dompet dipetakan di `Icon.tsx`
-(`CATEGORY_ICON`, `PROVIDER_ICON`). Emoji hanya tersisa untuk avatar profil, yang memang pilihan pengguna.
+(`CATEGORY_ICON`, `PROVIDER_ICON`). Avatar profil juga ikon Phosphor tanpa wajah (daftar di `src/lib/avatar.ts`), disimpan di `profiles.avatar_emoji` sebagai `ph:<nama>`; emoji lama tetap terbaca (dipetakan ke ikon terdekat, wajah/orang jadi ikon orang). Emoji hanya tersisa untuk pilihan sendiri di target tabungan.
 
 ## Keamanan
 

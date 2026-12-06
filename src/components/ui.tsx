@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 
-import { IconLabel, Ph, type PhName } from '@/components/Icon';
+import { AvatarGlyph, IconLabel, Ph, type PhName } from '@/components/Icon';
 import { flush, useOffline } from '@/features/offline';
 import { colors, isLight, DOCK_GAP, DOCK_HEIGHT, edge, fonts, radius, shadow, space } from '@/theme/tokens';
 
@@ -264,8 +264,9 @@ export function Pills<T extends string>({
 export const Segmented = Pills;
 
 // ───────────────────────── Avatar ───────────────────────
-export function Avatar({ emoji, size = 36, bg = colors.surfaceAlt, ring }: {
-  emoji: string; size?: number; bg?: string; ring?: string;
+export function Avatar({ value, icon, size = 36, bg = colors.surfaceAlt, ring, color = colors.ink }: {
+  value?: string | null; /** Ikon bebas (mis. tanda + untuk pasangan yang belum bergabung); menggantikan `value`. */ icon?: PhName;
+  size?: number; bg?: string; ring?: string; color?: string;
 }) {
   return (
     <View style={{
@@ -273,7 +274,9 @@ export function Avatar({ emoji, size = 36, bg = colors.surfaceAlt, ring }: {
       alignItems: 'center', justifyContent: 'center',
       borderWidth: ring ? 2.5 : 0, borderColor: ring,
     }}>
-      <Text maxFontSizeMultiplier={1.2} style={{ fontSize: size * 0.5 }}>{emoji}</Text>
+      {icon
+        ? <Ph name={icon} size={Math.round(size * 0.5)} color={color} weight="bold" />
+        : <AvatarGlyph value={value} size={Math.round(size * 0.55)} color={color} />}
     </View>
   );
 }

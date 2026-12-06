@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { IconLabel, Ph, WalletGlyph } from '@/components/Icon';
-import { EmojiPicker } from '@/components/EmojiPicker';
+import { AvatarPicker } from '@/components/AvatarPicker';
 import { InviteCard } from '@/components/InviteCard';
 import { Avatar, BackButton, Button, Card, ErrorText, Field, Pills, Screen, SectionTitle, Txt } from '@/components/ui';
 import { useCouple, useProfile, useUpdateBudget, useUpdateProfile, useWallets } from '@/features/data';
 import { friendlyError } from '@/features/errors';
 import { useSession } from '@/features/session';
 import type { Wallet, WalletType } from '@/features/types';
+import { DEFAULT_AVATAR } from '@/lib/avatar';
 import { supabase } from '@/lib/supabase';
 import { digitsToNumber, formatRupiah } from '@/lib/money';
 import { colors, edge, radius, space, walletColor } from '@/theme/tokens';
@@ -21,7 +22,7 @@ export default function Settings() {
   const wallets = useWallets();
   const updateProfile = useUpdateProfile();
   const [name, setName] = useState(() => profile.data?.display_name ?? '');
-  const [emoji, setEmoji] = useState(() => profile.data?.avatar_emoji ?? '🙂');
+  const [emoji, setEmoji] = useState(() => profile.data?.avatar_emoji ?? DEFAULT_AVATAR);
   const [editingProfile, setEditingProfile] = useState(false);
 
   const partner = couple.data?.partner;
@@ -36,7 +37,7 @@ export default function Settings() {
       {/* Profil */}
       <Card style={{ gap: space.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Avatar emoji={emoji} size={56} bg={colors.kunyitSoft} />
+          <Avatar value={emoji} size={56} bg={colors.kunyitSoft} color={colors.kunyit} />
           <View style={{ flex: 1 }}>
             <Txt variant="subtitle">{profile.data?.display_name}</Txt>
             <Txt variant="caption">{session?.user.email}</Txt>
@@ -48,7 +49,7 @@ export default function Settings() {
         {editingProfile ? (
           <>
             <Field label="Nama panggilan" value={name} onChangeText={setName} />
-            <EmojiPicker value={emoji} onChange={setEmoji} />
+            <AvatarPicker value={emoji} onChange={setEmoji} />
             <ErrorText>{updateProfile.error ? friendlyError(updateProfile.error) : null}</ErrorText>
             <Button title="Simpan profil" loading={updateProfile.isPending} disabled={!name.trim()}
               onPress={() => updateProfile.mutate({ display_name: name.trim(), avatar_emoji: emoji }, { onSuccess: () => setEditingProfile(false) })} />
@@ -81,7 +82,7 @@ export default function Settings() {
       <SectionTitle>Pasangan</SectionTitle>
       {partner ? (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Avatar emoji={partner.avatar_emoji} size={44} bg={colors.sharedSoft} />
+          <Avatar value={partner.avatar_emoji} size={44} bg={colors.sharedSoft} color={colors.sharedDeep} />
           <View style={{ flex: 1 }}>
             <Txt variant="heading">{partner.display_name}</Txt>
             <Txt variant="caption">Terhubung di dompet bersama</Txt>

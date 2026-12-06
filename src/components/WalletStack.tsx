@@ -245,7 +245,7 @@ function WalletCard({ card, depth, layers, step, dragX, toss, onPress }: {
               <View style={{ flexDirection: 'row' }}>
                 {card.members.filter(Boolean).map((m, i) => (
                   <View key={m!.id} style={{ marginLeft: i ? -9 : 0 }}>
-                    <Avatar emoji={m!.avatar_emoji} size={24} bg="rgba(255,255,255,0.6)" ring="rgba(6,20,27,0.14)" />
+                    <Avatar value={m!.avatar_emoji} size={24} bg="rgba(255,255,255,0.6)" ring="rgba(6,20,27,0.14)" color="#10202B" />
                   </View>
                 ))}
               </View>

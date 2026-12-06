@@ -3,10 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Glyph, GOAL_GLYPH } from '@/components/Icon';
 import { colors, radius } from '@/theme/tokens';
 
-export const AVATAR_EMOJIS = ['🙂', '😎', '🥰', '🧔', '👩', '👨', '👩‍🦱', '🧕', '🐻', '🐱', '🦊', '🌻', '☀️', '🌙', '🍓', '🍵'];
-
-export function EmojiPicker({ value, onChange, emojis = AVATAR_EMOJIS, size = 54 }: {
-  value: string; onChange: (e: string) => void; emojis?: string[]; size?: number;
+export function EmojiPicker({ value, onChange, emojis, size = 54 }: {
+  value: string; onChange: (e: string) => void; emojis: string[]; size?: number;
 }) {
   return (
     <View style={styles.grid}>

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CategoryIcon, Ph } from '@/components/Icon';
+import { AvatarGlyph, CategoryIcon, Ph } from '@/components/Icon';
 import { Txt } from '@/components/ui';
 import { useOffline } from '@/features/offline';
 import { showToast } from '@/features/toast';
@@ -29,7 +29,6 @@ export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName 
   const transfer = tx.category_slug === 'transfer';
   const wc = walletColor(walletType);
   // Lencana kecil di pojok ikon: siapa yang mencatat (bersama) atau gembok (pribadi)
-  const badge = author?.avatar_emoji ?? '🙂';
   const who = walletType === 'private' ? 'Pribadi' : isMine ? 'Kamu' : author?.display_name ?? 'Pasangan';
 
   return (
@@ -48,7 +47,7 @@ export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName 
         <View style={[styles.badge, { backgroundColor: wc.bg }]}>
           {walletType === 'private'
             ? <Ph name="lock-simple" size={12} weight="fill" color={colors.privateDeep} />
-            : <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 11 }}>{badge}</Text>}
+            : <AvatarGlyph value={author?.avatar_emoji} size={12} color={colors.sharedDeep} />}
         </View>
       </View>
       <View style={{ flex: 1, gap: 2 }}>

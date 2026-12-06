@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { Ph, ProviderIcon, type PhName } from '@/components/Icon';
+import { AvatarGlyph, Ph, ProviderIcon, type PhName } from '@/components/Icon';
 import { InviteCard } from '@/components/InviteCard';
 import { TxRow } from '@/components/TxRow';
 import { Avatar, Divider, Screen, SectionTitle, Txt } from '@/components/ui';
@@ -132,9 +132,9 @@ export default function Home() {
           <Txt variant="title">Halo, {me?.display_name ?? ''}</Txt>
         </View>
         <Pressable onPress={() => router.push('/settings')} style={styles.pair} accessibilityLabel="Buka pengaturan">
-          <Avatar emoji={me?.avatar_emoji ?? '🙂'} size={42} bg={colors.surface} ring={colors.bg} />
+          <Avatar value={me?.avatar_emoji} size={42} bg={colors.surface} ring={colors.bg} />
           <View style={{ marginLeft: -14 }}>
-            <Avatar emoji={partner?.avatar_emoji ?? '＋'} size={42} bg={partner ? colors.sharedSoft : colors.surfaceAlt} ring={colors.bg} />
+            <Avatar value={partner?.avatar_emoji} icon={partner ? undefined : 'plus'} size={42} bg={partner ? colors.sharedSoft : colors.surfaceAlt} ring={colors.bg} color={partner ? colors.sharedDeep : colors.muted} />
           </View>
         </Pressable>
       </View>
@@ -285,7 +285,8 @@ function Legend({ profile, label, amount, color }: { profile?: Profile | null; l
   return (
     <View style={styles.legendItem}>
       <View style={[styles.legendDot, { backgroundColor: color }]} />
-      <Txt variant="label">{profile?.avatar_emoji} {label} <Txt variant="label" style={{ fontFamily: fonts.bold, color: colors.ink }}>{formatCompact(amount)}</Txt></Txt>
+      <AvatarGlyph value={profile?.avatar_emoji} size={13} color={colors.inkSoft} />
+      <Txt variant="label">{label} <Txt variant="label" style={{ fontFamily: fonts.bold, color: colors.ink }}>{formatCompact(amount)}</Txt></Txt>
     </View>
   );
 }

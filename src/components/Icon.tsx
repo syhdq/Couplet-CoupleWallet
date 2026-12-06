@@ -4,6 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { PH_PATHS, type PhName, type PhWeight } from '@/components/phosphor.generated';
 import type { CategorySlug } from '@/parser/categories';
+import { avatarKey } from '@/lib/avatar';
 import { getProvider, type Provider } from '@/lib/providers';
 import { colors, isLight } from '@/theme/tokens';
 
@@ -138,6 +139,14 @@ export function Glyph({ value, size = 22, color = colors.ink }: { value: string;
   const icon = GOAL_GLYPH[value];
   if (icon) return <Ph name={icon} size={size} color={color} />;
   return <Text maxFontSizeMultiplier={1.2} style={{ fontSize: size * 0.9 }}>{value}</Text>;
+}
+
+// ───────────────────────── Avatar profil ────────────────────
+/** Avatar tersimpan (ikon baru atau emoji lama) → ikon minimalis tanpa wajah. */
+export function AvatarGlyph({ value, size = 20, color = colors.ink, weight = 'fill' }: {
+  value: string | null | undefined; size?: number; color?: string; weight?: PhWeight;
+}) {
+  return <Ph name={avatarKey(value)} size={size} color={color} weight={weight} />;
 }
 
 const styles = StyleSheet.create({

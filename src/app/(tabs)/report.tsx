@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { CATEGORY_ICON, CategoryIcon, Ph, readableOn, type PhName } from '@/components/Icon';
+import { AvatarGlyph, CATEGORY_ICON, CategoryIcon, Ph, readableOn, type PhName } from '@/components/Icon';
 import { DonutChart } from '@/components/DonutChart';
 import { Pills, Screen, SectionTitle, Txt, useFocusRing } from '@/components/ui';
 import { askCouplet, assistantErrorMessage, useAssistantContext, type AiAnswer, type Scope } from '@/features/assistant';
@@ -227,7 +227,7 @@ export default function Report() {
         <>
           <SectionTitle>Dompet bersama, siapa bayar</SectionTitle>
           <View style={styles.split}>
-            <Person emoji={couple.data?.members.find((m) => m.id === uid)?.avatar_emoji ?? '🙂'} name="Kamu" amount={mine} total={mine + theirs} />
+            <Person emoji={couple.data?.members.find((m) => m.id === uid)?.avatar_emoji} name="Kamu" amount={mine} total={mine + theirs} />
             <Person emoji={partner.avatar_emoji} name={partner.display_name} amount={theirs} total={mine + theirs} />
           </View>
         </>
@@ -271,10 +271,10 @@ function Stat({ label, value, color = colors.ink }: { label: string; value: stri
   );
 }
 
-function Person({ emoji, name, amount, total }: { emoji: string; name: string; amount: number; total: number }) {
+function Person({ emoji, name, amount, total }: { emoji?: string | null; name: string; amount: number; total: number }) {
   return (
     <View style={styles.person}>
-      <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>{emoji}</Text>
+      <AvatarGlyph value={emoji} size={24} color={colors.inkSoft} />
       <Txt variant="label" numberOfLines={1}>{name}</Txt>
       <Txt variant="subtitle">{formatCompact(amount)}</Txt>
       <Txt variant="caption">{total ? Math.round((amount / total) * 100) : 0}%</Txt>

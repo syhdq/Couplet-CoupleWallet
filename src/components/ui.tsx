@@ -1,8 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
-  type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
+  type PressableProps, type StyleProp, type TextInputInstance, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 
@@ -187,17 +187,19 @@ export function BackButton({ onPress }: { onPress: () => void }) {
 }
 
 // ───────────────────────── Field ────────────────────────
-export function Field({ label, hint, style, onFocus, onBlur, ...rest }: TextInputProps & { label?: string; hint?: string }) {
+export function Field({ label, hint, error, style, onFocus, onBlur, ...rest }: TextInputProps & { label?: string; hint?: string; error?: string | null; ref?: Ref<TextInputInstance> }) {
   // Kolom aktif: cincin fokus biru yang lembut dan selalu terlihat
   const [focus, setFocus] = useState(false);
   return (
     <View style={{ gap: space.sm }}>
       {label ? <Txt variant="label">{label}</Txt> : null}
       <TextInput placeholderTextColor={colors.muted} maxFontSizeMultiplier={INPUT_FONT_CAP}
-        style={[styles.field, focus && styles.fieldFocus, style]}
+        style={[styles.field, focus && styles.fieldFocus, !!error && styles.fieldError, style]}
+        accessibilityHint={error ?? undefined}
         onFocus={(e) => { setFocus(true); onFocus?.(e); }}
         onBlur={(e) => { setFocus(false); onBlur?.(e); }} {...rest} />
-      {hint ? <Txt variant="caption">{hint}</Txt> : null}
+      {error ? <Txt variant="caption" color={colors.danger} accessibilityLiveRegion="polite">{error}</Txt>
+        : hint ? <Txt variant="caption">{hint}</Txt> : null}
     </View>
   );
 }
@@ -327,6 +329,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular, fontSize: 16, color: colors.ink, borderWidth: 1, borderColor: colors.border,
     borderTopColor: 'rgba(0,0,0,0.35)',
   },
+  fieldError: { borderColor: colors.danger, borderTopColor: colors.danger },
   fieldFocus: {
     borderColor: colors.accent, borderTopColor: colors.accent,
     shadowColor: colors.accent, shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 0 },

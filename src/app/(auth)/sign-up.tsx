@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, View, type TextInputInstance } from 'react-native';
 
 import { Ph } from '@/components/Icon';
 import { BackButton, Button, ErrorText, Field, Screen, Txt } from '@/components/ui';
@@ -12,11 +12,19 @@ export default function SignUp() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const emailRef = useRef<TextInputInstance>(null);
+  const passRef = useRef<TextInputInstance>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
+  // Pesan "belum sama" baru muncul setelah kolom ulangi mulai diisi, supaya tidak menegur sebelum selesai mengetik
+  const mismatch = confirm.length > 0 && confirm !== password;
+  const canSubmit = !!name.trim() && !!email && password.length >= 6 && confirm === password;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsConfirm, setNeedsConfirm] = useState(false);
 
   const submit = async () => {
+    if (!canSubmit || loading) return;
     setLoading(true);
     setError(null);
     const { data, error } = await supabase.auth.signUp({
@@ -53,14 +61,22 @@ export default function SignUp() {
           <Txt variant="display">Buat akun</Txt>
           <Txt color={colors.inkSoft}>Satu akun untuk satu orang. Pasanganmu nanti daftar sendiri.</Txt>
         </View>
-        <Field label="Nama panggilan" value={name} onChangeText={setName} placeholder="mis. Ayah, Bunda, Dika"
-          autoComplete="name" textContentType="nickname" />
-        <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none"
-          keyboardType="email-address" autoComplete="email" textContentType="emailAddress" placeholder="nama@email.com" />
-        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry hint="Minimal 6 karakter"
-          autoComplete="new-password" textContentType="newPassword" placeholder="••••••" onSubmitEditing={submit} />
+        <Field label="Username" value={name} onChangeText={setName} placeholder="mis. dika" maxLength={24}
+          hint="Dilihat pasanganmu di catatan bersama. Masuk tetap pakai email."
+          autoCapitalize="none" autoCorrect={false} autoComplete="off" returnKeyType="next" submitBehavior="submit"
+          onSubmitEditing={() => emailRef.current?.focus()} />
+        <Field ref={emailRef} label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false}
+          keyboardType="email-address" autoComplete="email" textContentType="emailAddress" placeholder="nama@email.com"
+          returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passRef.current?.focus()} />
+        <Field ref={passRef} label="Password" value={password} onChangeText={setPassword} secureTextEntry hint="Minimal 6 karakter"
+          autoComplete="new-password" textContentType="newPassword" placeholder="••••••"
+          returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => confirmRef.current?.focus()} />
+        <Field ref={confirmRef} label="Ulangi password" value={confirm} onChangeText={setConfirm} secureTextEntry
+          error={mismatch ? 'Password belum sama' : null}
+          autoComplete="new-password" textContentType="newPassword" placeholder="••••••"
+          returnKeyType="done" onSubmitEditing={submit} />
         <ErrorText>{error}</ErrorText>
-        <Button title="Buat akun" loading={loading} disabled={!name.trim() || !email || password.length < 6} onPress={submit} />
+        <Button title="Buat akun" loading={loading} disabled={!canSubmit} onPress={submit} />
         <Button title="Sudah punya akun? Masuk" variant="ghost" onPress={() => router.replace('/sign-in')} />
       </Screen>
     </KeyboardAvoidingView>

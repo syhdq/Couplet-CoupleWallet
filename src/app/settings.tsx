@@ -48,7 +48,7 @@ export default function Settings() {
         </View>
         {editingProfile ? (
           <>
-            <Field label="Nama panggilan" value={name} onChangeText={setName} />
+            <Field label="Username" value={name} onChangeText={setName} maxLength={24} autoCapitalize="none" autoCorrect={false} />
             <AvatarPicker value={emoji} onChange={setEmoji} />
             <ErrorText>{updateProfile.error ? friendlyError(updateProfile.error) : null}</ErrorText>
             <Button title="Simpan profil" loading={updateProfile.isPending} disabled={!name.trim()}

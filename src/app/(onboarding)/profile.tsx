@@ -29,15 +29,15 @@ export default function ProfileStep() {
       <View style={{ gap: space.xs }}>
         <Txt variant="caption">Langkah 1 dari 2</Txt>
         <Txt variant="display">Kenalan dulu</Txt>
-        <Txt color={colors.inkSoft}>Nama dan avatar ini muncul di setiap catatan bersama yang kamu buat.</Txt>
+        <Txt color={colors.inkSoft}>Username dan avatar ini muncul di setiap catatan bersama yang kamu buat.</Txt>
       </View>
 
       <View style={{ alignItems: 'center', gap: space.sm, marginVertical: space.md }}>
         <Avatar value={emoji} size={96} color={colors.kunyit} bg={colors.kunyitSoft} ring={colors.surface} />
-        <Txt variant="subtitle">{name.trim() || 'Nama kamu'}</Txt>
+        <Txt variant="subtitle">{name.trim() || 'Username'}</Txt>
       </View>
 
-      <Field label="Nama panggilan" value={name} onChangeText={setName} placeholder="mis. Ayah, Bunda" />
+      <Field label="Username" value={name} onChangeText={setName} placeholder="mis. dika" maxLength={24} autoCapitalize="none" autoCorrect={false} />
       <Txt variant="label">Pilih avatar</Txt>
       <AvatarPicker value={emoji} onChange={setEmoji} />
       <ErrorText>{update.error ? friendlyError(update.error) : null}</ErrorText>

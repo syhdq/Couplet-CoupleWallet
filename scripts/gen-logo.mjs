@@ -20,7 +20,7 @@ export const BAJA = '#A9C1DB';
 export const BASE = {
   R: 290,      // jari-jari luar
   T: 132,      // tebal huruf
-  OPEN: 50,    // setengah sudut bukaan C (di sisi kanan)
+  OPEN: 30,    // setengah sudut bukaan C (di sisi kanan); makin kecil makin rapat antar ujungnya
   AT: 180,     // di sudut mana celah memotong lengkung C
   TILT: 35,    // kemiringan celah terhadap arah radial (0 = lurus ke pusat, makin besar makin diagonal)
   GAP: 22,     // lebar celah

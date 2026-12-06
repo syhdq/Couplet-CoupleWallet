@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { Ph, ProviderIcon, type PhName } from '@/components/Icon';
 import { InviteCard } from '@/components/InviteCard';
 import { TxRow } from '@/components/TxRow';
 import { Avatar, Divider, Screen, SectionTitle, Txt } from '@/components/ui';
@@ -24,7 +24,7 @@ import { computeSafeToSpend, sumExpenses, unpaidBillsThisMonth } from '@/lib/bud
 import { longDateLabel } from '@/lib/dates';
 import { formatCompact, formatRupiah } from '@/lib/money';
 import { getProvider } from '@/lib/providers';
-import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
+import { colors, fonts, isLight, radius, space, walletColor } from '@/theme/tokens';
 
 /** Buka tab Transaksi dengan filter dompet; `at` memastikan filter diterapkan ulang tiap kali. */
 const openHistory = (wallet: WalletType) =>
@@ -34,7 +34,7 @@ const openWallet = (id: string) => router.push({ pathname: '/wallet/[id]', param
 const openBill = (id?: string) =>
   router.navigate({ pathname: '/plan', params: id ? { bill: id, at: String(Date.now()) } : {} });
 
-type Action = { key: string; label: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void };
+type Action = { key: string; label: string; icon: PhName; onPress: () => void };
 
 export default function Home() {
   const uid = useUserId();
@@ -91,15 +91,15 @@ export default function Home() {
   const mainOfSpace = active === 'shared' ? shared : priv;
   const actions: Action[] = [
     { key: 'income', label: 'Pemasukan', icon: 'arrow-down', onPress: () => router.push({ pathname: '/quick-add', params: { ...target, kind: 'income' } }) },
-    { key: 'scan', label: 'Scan struk', icon: 'scan-outline', onPress: () => router.push({ pathname: '/quick-add', params: { ...target, mode: 'chat', scan: 'camera' } }) },
+    { key: 'scan', label: 'Scan struk', icon: 'camera', onPress: () => router.push({ pathname: '/quick-add', params: { ...target, mode: 'chat', scan: 'camera' } }) },
     {
-      key: 'transfer', label: 'Pindah saldo', icon: 'swap-horizontal',
+      key: 'transfer', label: 'Pindah saldo', icon: 'arrows-left-right',
       onPress: () => {
         const id = activeExtra?.id ?? mainOfSpace?.id;
         if (id) router.push({ pathname: '/wallet/[id]', params: { id, panel: 'transfer' } });
       },
     },
-    { key: 'bills', label: 'Tagihan', icon: 'calendar-outline', onPress: () => openBill(nextBill?.id) },
+    { key: 'bills', label: 'Tagihan', icon: 'calendar-blank', onPress: () => openBill(nextBill?.id) },
   ];
 
   const payNow = (b: Bill) => {
@@ -117,7 +117,7 @@ export default function Home() {
     { key: 'private', kind: 'main', type: 'private', safe: privSafe, members: [me] },
     ...extras.map((w): StackCard => {
       const p = getProvider(w.provider);
-      return { key: w.id, kind: 'extra', type: w.type, name: w.name, emoji: w.emoji || p.emoji, provider: p,
+      return { key: w.id, kind: 'extra', type: w.type, name: w.name, provider: p,
         balance: balances.data?.get(w.id) ?? w.opening_balance };
     }),
   ];
@@ -169,7 +169,7 @@ export default function Home() {
         <Pressable onPress={() => router.push({ pathname: '/wallet-new', params: { type: active } })}
           accessibilityRole="button" accessibilityLabel="Tambah dompet, misalnya GoPay atau rekening"
           style={({ pressed }) => [styles.addWallet, pressed && { opacity: 0.6 }]}>
-          <Ionicons name="add" size={16} color={wc.deep as string} />
+          <Ph name="plus" size={16} weight="bold" color={wc.deep as string} />
           <Txt variant="label" color={wc.deep}>Dompet</Txt>
         </Pressable>
       </View>
@@ -182,7 +182,7 @@ export default function Home() {
             {({ pressed }) => (
               <>
                 <View style={[styles.actionIcon, pressed && { backgroundColor: wc.bg, borderColor: wc.fg }]}>
-                  <Ionicons name={a.icon} size={22} color={wc.fg as string} />
+                  <Ph name={a.icon} size={24} color={(isLight ? wc.deep : wc.fg) as string} />
                 </View>
                 <Txt variant="caption" color={colors.inkSoft} numberOfLines={1} style={{ fontFamily: fonts.medium }}>{a.label}</Txt>
               </>
@@ -199,11 +199,11 @@ export default function Home() {
             <Pressable onPress={() => openBill(b.id)} style={styles.billMain} accessibilityRole="button"
               accessibilityLabel={`Tagihan ${b.name}, ${formatRupiah(b.amount)}, ${dueLabel(b.next_due)}`}
               accessibilityHint="Buka di Rencana untuk ubah nominal atau opsi lain">
-              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>🧾</Text>
+              <Ph name="receipt" size={24} color={colors.inkSoft as string} />
               <View style={{ flex: 1 }}>
                 <Txt variant="heading" numberOfLines={1}>{b.name}, {formatRupiah(b.amount)}</Txt>
                 <View style={styles.due}>
-                  <Ionicons name={daysUntil(b.next_due) < 0 ? 'alert-circle' : 'time-outline'} size={13}
+                  <Ph name={daysUntil(b.next_due) < 0 ? 'warning-circle' : 'clock'} size={14} weight={daysUntil(b.next_due) < 0 ? 'fill' : 'regular'}
                     color={(daysUntil(b.next_due) < 0 ? colors.danger : colors.inkSoft) as string} />
                   <Txt variant="caption" color={daysUntil(b.next_due) < 0 ? colors.danger : colors.inkSoft}>{dueLabel(b.next_due)}</Txt>
                 </View>
@@ -243,7 +243,9 @@ export default function Home() {
         </SectionTitle>
         {activeTxs.length === 0 ? (
           <View style={styles.empty}>
-            <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 34 }}>{activeExtra ? activeExtra.emoji || '👛' : active === 'shared' ? '🌱' : '🔒'}</Text>
+            {activeExtra
+              ? <ProviderIcon provider={getProvider(activeExtra.provider).id} size={34} color={colors.muted as string} />
+              : <Ph name={active === 'shared' ? 'plant' : 'lock-simple'} size={34} color={colors.muted as string} />}
             <Txt variant="heading">Belum ada catatan bulan ini</Txt>
             <Txt variant="caption" style={{ textAlign: 'center' }}>
               {activeExtra ? `Catatan yang dibayar pakai ${activeExtra.name} muncul di sini.`

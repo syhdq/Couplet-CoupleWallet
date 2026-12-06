@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { IconLabel, Ph, WalletGlyph } from '@/components/Icon';
 import { EmojiPicker } from '@/components/EmojiPicker';
 import { InviteCard } from '@/components/InviteCard';
 import { Avatar, BackButton, Button, Card, ErrorText, Field, Pills, Screen, SectionTitle, Txt } from '@/components/ui';
@@ -68,8 +68,8 @@ export default function Settings() {
           value={profile.data?.default_wallet ?? 'shared'}
           onChange={(v) => updateProfile.mutate({ default_wallet: v })}
           options={[
-            { value: 'shared', label: '💑 Bersama' },
-            { value: 'private', label: '🔒 Pribadi' },
+            { value: 'shared', label: 'Bersama', icon: 'heart' },
+            { value: 'private', label: 'Pribadi', icon: 'lock-simple' },
           ]}
         />
         <Txt variant="caption" style={{ fontSize: 13, lineHeight: 19 }}>
@@ -92,7 +92,9 @@ export default function Settings() {
       ) : null}
 
       <View style={styles.privacy}>
-        <Txt variant="heading" color={colors.privateDeep}>🔒 Dompet pribadi tetap rahasia</Txt>
+        <IconLabel icon="lock-simple" weight="fill" size={16} gap={7} color={colors.privateDeep}>
+          <Txt variant="heading" color={colors.privateDeep}>Dompet pribadi tetap rahasia</Txt>
+        </IconLabel>
         <Txt variant="body" color={colors.inkSoft} style={{ fontSize: 14, lineHeight: 20 }}>
           Transaksi dan budget pribadi dikunci langsung di database. Pasanganmu tidak bisa membacanya, termasuk lewat API.
         </Txt>
@@ -101,12 +103,12 @@ export default function Settings() {
       <SectionTitle>Bantuan</SectionTitle>
       <Pressable onPress={() => router.push('/help')} accessibilityRole="link"
         style={({ pressed }) => [styles.helpRow, pressed && { opacity: 0.8 }]}>
-        <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.accent} />
+        <Ph name="chat-circle-text" size={22} color={colors.accent as string} />
         <View style={{ flex: 1, gap: 1 }}>
           <Txt variant="heading">Cara mencatat</Txt>
           <Txt variant="caption">Contoh kalimat, suara, struk, dan cara jatah aman dihitung</Txt>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        <Ph name="caret-right" size={18} weight="bold" color={colors.muted as string} />
       </Pressable>
 
       <Button title="Keluar" variant="danger" onPress={() => supabase.auth.signOut()} style={{ marginTop: space.md }} />
@@ -122,7 +124,10 @@ function BudgetCard({ wallet, hint }: { wallet: Wallet; hint: string }) {
 
   return (
     <Card style={{ gap: space.sm }}>
-      <Txt variant="heading" color={c.deep}>{wallet.emoji} {wallet.name}</Txt>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+        <WalletGlyph wallet={wallet} size={16} color={c.deep} />
+        <Txt variant="heading" color={c.deep}>{wallet.name}</Txt>
+      </View>
       <Field
         value={value ? formatRupiah(digitsToNumber(value)) : ''}
         onChangeText={(t) => setValue(String(digitsToNumber(t) || ''))}

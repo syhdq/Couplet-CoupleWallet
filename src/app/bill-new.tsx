@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
+import { CATEGORY_ICON, IconLabel, readableOn, WalletGlyph } from '@/components/Icon';
 import { BackButton, Button, ErrorText, Field, MoneyField, Screen, Txt } from '@/components/ui';
 import { useCreateBill, useWallets, walletLabel } from '@/features/data';
 import { friendlyError, isRetryable } from '@/features/errors';
@@ -95,7 +96,9 @@ export default function NewBill() {
             const cat = getCategory(c);
             return (
               <Pressable key={c} onPress={() => setCategory(c)} style={[styles.chip, category === c && styles.chipOn]}>
-                <Txt variant="caption" color={category === c ? colors.selectedInk : colors.inkSoft}>{cat.emoji} {cat.name}</Txt>
+                <IconLabel icon={CATEGORY_ICON[cat.slug]} size={15} gap={6} color={category === c ? colors.selectedInk : readableOn(cat.color)}>
+                  <Txt variant="caption" color={category === c ? colors.selectedInk : colors.inkSoft}>{cat.name}</Txt>
+                </IconLabel>
               </Pressable>
             );
           })}
@@ -107,11 +110,10 @@ export default function NewBill() {
         <View style={styles.wrap}>
           {all.map((w) => (
             <Pressable key={w.id} onPress={() => setWalletId(w.id)} style={[styles.chip, chosen === w.id && styles.chipOn]}>
-              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 13 }}>{w.emoji}</Text>
+              <WalletGlyph wallet={w} size={15} color={chosen === w.id ? colors.selectedInk : colors.inkSoft} />
               <Txt variant="caption" color={chosen === w.id ? colors.selectedInk : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>
                 {w.is_main ? walletLabel(w.type) : w.name}
               </Txt>
-              {!w.is_main ? <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 10 }}>{w.type === 'private' ? '🔒' : '💑'}</Text> : null}
             </Pressable>
           ))}
         </View>

@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { CATEGORY_ICON, Ph, readableOn } from '@/components/Icon';
 import { FinanceCalendar } from '@/components/FinanceCalendar';
 import { TxRow } from '@/components/TxRow';
 import { Divider, Pills, Screen, Txt, useFocusRing } from '@/components/ui';
@@ -124,12 +124,12 @@ export default function Transactions() {
           <Txt variant="display">{monthName(month)}</Txt>
         </View>
         <Pressable onPress={() => changeMonth(-1)} hitSlop={8} style={styles.arrow} accessibilityLabel="Bulan sebelumnya">
-          <Ionicons name="chevron-back" size={20} color={colors.ink} />
+          <Ph name="caret-left" size={20} weight="bold" color={colors.ink} />
         </Pressable>
         <Pressable
           onPress={() => !isCurrentMonth && changeMonth(1)} disabled={isCurrentMonth}
           hitSlop={8} style={[styles.arrow, isCurrentMonth && { opacity: 0.3 }]} accessibilityLabel="Bulan berikutnya">
-          <Ionicons name="chevron-forward" size={20} color={colors.ink} />
+          <Ph name="caret-right" size={20} weight="bold" color={colors.ink} />
         </Pressable>
       </View>
 
@@ -138,20 +138,20 @@ export default function Transactions() {
         onChange={setFilter}
         options={[
           { value: 'all', label: 'Semua' },
-          { value: 'shared', label: '💑 Bersama' },
-          { value: 'private', label: '🔒 Pribadi' },
+          { value: 'shared', label: 'Bersama', icon: 'heart' },
+          { value: 'private', label: 'Pribadi', icon: 'lock-simple' },
         ]}
       />
 
       <View style={styles.searchRow}>
-        <Ionicons name="search" size={18} color={colors.muted as string} style={styles.searchIcon} />
+        <View style={styles.searchIcon} pointerEvents="none"><Ph name="magnifying-glass" size={18} color={colors.muted as string} /></View>
         <TextInput maxFontSizeMultiplier={1.35} value={query} onChangeText={setQuery}
           placeholder={`Cari di ${monthName(month)}: bensin, 35rb, gopay`} placeholderTextColor={colors.muted}
           returnKeyType="search" autoCorrect={false} accessibilityLabel="Cari transaksi"
           {...searchFocus.props} style={[styles.search, searchFocus.ring]} />
         {query ? (
           <Pressable onPress={() => setQuery('')} hitSlop={8} style={styles.clear} accessibilityRole="button" accessibilityLabel="Hapus pencarian">
-            <Ionicons name="close-circle" size={18} color={colors.muted as string} />
+            <Ph name="x-circle" size={19} weight="fill" color={colors.muted as string} />
           </Pressable>
         ) : null}
       </View>
@@ -166,9 +166,9 @@ export default function Transactions() {
               <Pressable key={slug} onPress={() => setCat(on ? null : slug)} accessibilityRole="button"
                 accessibilityState={{ selected: on }} accessibilityLabel={`Filter ${c.name}`}
                 style={[styles.catChip, on && { borderColor: colors.accent, backgroundColor: colors.selectedSoft }]}>
-                <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 14 }}>{c.emoji}</Text>
+                <Ph name={CATEGORY_ICON[c.slug]} size={16} color={on ? colors.selectedInk : readableOn(c.color)} />
                 <Txt variant="label" color={on ? colors.selectedInk : colors.inkSoft}>{c.name}</Txt>
-                {on ? <Ionicons name="close" size={14} color={colors.selectedInk as string} /> : null}
+                {on ? <Ph name="x" size={13} weight="bold" color={colors.selectedInk as string} /> : null}
               </Pressable>
             );
           })}
@@ -190,7 +190,7 @@ export default function Transactions() {
             <Pressable key={v} onPress={() => setView(v)} style={[styles.viewBtn, view === v && { backgroundColor: colors.accent }]}
               accessibilityRole="tab" accessibilityState={{ selected: view === v }}
               accessibilityLabel={v === 'list' ? 'Tampilan daftar' : 'Tampilan kalender'}>
-              <Ionicons name={v === 'list' ? 'list' : 'calendar-outline'} size={18}
+              <Ph name={v === 'list' ? 'list-bullets' : 'calendar-blank'} size={19} weight={view === v ? 'fill' : 'regular'}
                 color={(view === v ? colors.onAccent : colors.inkSoft) as string} />
             </Pressable>
           ))}
@@ -201,7 +201,7 @@ export default function Transactions() {
         <Txt color={colors.muted}>Memuat transaksi…</Txt>
       ) : groups.length === 0 && narrowed ? (
         <View style={styles.empty}>
-          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 34 }}>🔎</Text>
+          <Ph name="magnifying-glass" size={34} color={colors.muted as string} />
           <Txt variant="heading" style={{ textAlign: 'center' }}>
             {query.trim() ? `Tidak ada yang cocok dengan “${query.trim()}”` : 'Tidak ada transaksi di kategori ini'}
           </Txt>
@@ -212,7 +212,7 @@ export default function Transactions() {
         </View>
       ) : groups.length === 0 ? (
         <View style={styles.empty}>
-          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 34 }}>🗓️</Text>
+          <Ph name="calendar-blank" size={34} color={colors.muted as string} />
           <Txt variant="heading">Belum ada transaksi di {monthLabel(month)}</Txt>
           <Txt variant="caption">Catatan yang kalian buat akan muncul di sini.</Txt>
         </View>

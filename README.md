@@ -88,10 +88,10 @@ Lalu tekan **`i`** (iOS Simulator) atau **`a`** (Android Emulator). Expo Go akan
 ## 3. Cara pakai singkat
 
 - **Tombol + / “Catat cepat”** → ketik catatan seperti chat: `kopi kenangan 35rb`, `beli galon 22rb`, `bensin 50rb pribadi`, `gajian 8jt`.
-- **Catat suara** → kolom ketik kosong, ketuk 🎙️, bicara (mis. "bensin lima puluh ribu sama kopi dua lima pakai gopay"), ketuk ■. AI memecahnya jadi satu kartu per transaksi. Maks. 30 detik; ikon tong sampah membatalkan. Perlu izin mikrofon.
+- **Catat suara** → kolom ketik kosong, ketuk ikon mikrofon, bicara (mis. "bensin lima puluh ribu sama kopi dua lima pakai gopay"), ketuk ■. AI memecahnya jadi satu kartu per transaksi. Maks. 30 detik; ikon tong sampah membatalkan. Perlu izin mikrofon.
   Nominal yang dikenali: `35rb`, `35k`, `35 ribu`, `1,5jt`, `Rp35.000`, `goceng`, `ceban`, `1jt 250rb`.
 - **Catat lagi** → saat layar Catat masih kosong, 3 catatan terakhirmu muncul sebagai tombol. Ketuk sekali untuk mengulangnya (nominal, kategori, dompet sama).
-- Kartu konfirmasi → **1 tap** di **💑 Bersama** atau **🔒 Pribadi**. Ketuk emoji untuk ganti kategori, ketuk nominal untuk ubah.
+- Kartu konfirmasi → **1 tap** di **Bersama** (ikon hati) atau **Pribadi** (ikon gembok). Ketuk ikon kategori untuk menggantinya, ketuk nominal untuk ubah.
 - **Keypad** (tombol 🔢 Keypad di layar Catat, atau tekan lama **+ Catat** di dock) → ketik nominal, bisa dihitung (`70000 ÷ 2`), tombol `000`, pilih kategori, 1 tap simpan. Tombol "Hari ini/Kemarin" untuk transaksi kemarin. Layar Catat mengingat mode terakhir.
 - **Scan struk** (ikon kamera di layar Catat, atau aksi cepat di Beranda) → foto struk, nama toko + total + tanggal + kategori terisi otomatis, tinggal 1 tap.
 - **Beranda** → kartu dompet bertumpuk: Bersama, Pribadi, lalu dompet lain (GoPay, DANA, …). Geser kartu, ketuk kartu yang mengintip, atau ketuk titik di bawahnya untuk ganti. Aksi cepat (Pemasukan, Scan struk, Pindah saldo, Tagihan), tombol **+** di dock, dan daftar Terbaru mengikuti kartu di depan. Tagihan yang hampir jatuh tempo bisa langsung **Bayar** dari Beranda. Jatah Aman Hari Ini = (budget − terpakai sebelum hari ini − tagihan bulan ini yang belum dibayar) ÷ sisa hari, dikurangi pengeluaran hari ini. Ketuk kartu dompet utama untuk melihat rincian hitungannya.
@@ -140,7 +140,13 @@ src/features/       data (TanStack Query + Supabase), sesi, AI, asisten, realtim
 src/parser/         parser kalimat lokal + kamus kategori
 src/lib/            supabase client, budget/Safe-to-Spend, laporan & konteks AI, tagihan, format Rupiah & tanggal
 supabase/           migrations (skema + RLS), Edge Function parse-expense, scan-receipt, voice-expense & ask-couplet, uji RLS
+scripts/            gen-icons.mjs: membuat src/components/phosphor.generated.ts
 ```
+
+**Ikon.** App memakai [Phosphor Icons](https://phosphoricons.com) (MIT), digambar dengan `react-native-svg` lewat komponen `Ph`
+di `src/components/Icon.tsx`. Hanya ikon yang tercantum di `scripts/gen-icons.mjs` yang ikut ke app. Mau ikon baru: cari namanya di
+phosphoricons.com, tambahkan ke daftar `NAMES`, lalu jalankan `npm run icons`. Ikon kategori dan jenis dompet dipetakan di `Icon.tsx`
+(`CATEGORY_ICON`, `PROVIDER_ICON`). Emoji hanya tersisa untuk avatar profil, yang memang pilihan pengguna.
 
 ## Keamanan
 

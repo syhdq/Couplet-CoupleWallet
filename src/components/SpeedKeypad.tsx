@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { CategoryIcon, IconLabel, Ph } from '@/components/Icon';
 import { Txt, useFocusRing } from '@/components/ui';
 import { WalletChips } from '@/components/WalletChips';
 import { useOffline } from '@/features/offline';
@@ -104,7 +104,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
       {
         onSuccess: (tx) => {
           haptic('success');
-          setSaved({ wallet: w.type, name: w.is_main === false ? w.name : walletLabel(w.type), txId: tx.id, label: `${getCategory(category).emoji} ${label}, ${formatRupiah(amount!)}` });
+          setSaved({ wallet: w.type, name: w.is_main === false ? w.name : walletLabel(w.type), txId: tx.id, label: `${label}, ${formatRupiah(amount!)}` });
           setExpr('');
           setNote('');
           setPicked(kind === 'income' ? 'pemasukan' : null);
@@ -120,7 +120,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.top} keyboardShouldPersistTaps="handled">
         {saved ? (
           <View style={[styles.saved, { backgroundColor: walletColor(saved.wallet).bg }]}>
-            <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 16 }}>✅</Text>
+            <Ph name="check-circle" size={20} weight="fill" color={walletColor(saved.wallet).deep} />
             <View style={{ flex: 1 }}>
               <Txt variant="label" color={walletColor(saved.wallet).deep}>
                 {queued.some((i) => i.id === saved.txId) ? `Disimpan di HP untuk ${saved.name}` : `Tersimpan di ${saved.name}`}
@@ -142,12 +142,12 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
               <Txt variant="caption" color={kind === 'income' ? colors.success : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>
                 {kind === 'income' ? 'Pemasukan' : 'Pengeluaran'}
               </Txt>
-              <Ionicons name="swap-horizontal" size={14} color={(kind === 'income' ? colors.success : colors.muted) as string} />
+              <Ph name="arrows-left-right" size={15} color={(kind === 'income' ? colors.success : colors.muted) as string} />
             </Pressable>
             <Pressable onPress={() => setYesterday((v) => !v)} accessibilityRole="button"
               accessibilityLabel={`Tanggal ${yesterday ? 'kemarin' : 'hari ini'}, ketuk untuk ganti`}
               style={[styles.chip, yesterday && { backgroundColor: colors.selectedSoft, borderColor: colors.accent }]}>
-              <Ionicons name="calendar-outline" size={14} color={(yesterday ? colors.accent : colors.muted) as string} />
+              <Ph name="calendar-blank" size={15} color={(yesterday ? colors.accent : colors.muted) as string} />
               <Txt variant="caption" color={yesterday ? colors.selectedInk : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>
                 {yesterday ? 'Kemarin' : 'Hari ini'}
               </Txt>
@@ -192,7 +192,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
                   <Pressable key={c.slug} onPress={() => setPicked(c.slug)} accessibilityRole="radio"
                     accessibilityState={{ selected: on }} accessibilityLabel={c.name}
                     style={[styles.cat, on && { borderColor: colors.accent, backgroundColor: colors.selectedSoft }]}>
-                    <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 16 }}>{c.emoji}</Text>
+                    <CategoryIcon slug={c.slug} color={on ? colors.selectedInk : c.color} size={18} />
                     <Txt variant="caption" color={on ? colors.selectedInk : colors.inkSoft} style={{ fontFamily: fonts.semibold }}>{c.name}</Txt>
                   </Pressable>
                 );
@@ -219,7 +219,7 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
                   accessibilityLabel={k === '⌫' ? 'Hapus (tekan lama untuk kosongkan)' : k}
                   style={({ pressed }) => [styles.key, op && styles.keyOp, pressed && styles.keyPressed]}>
                   {k === '⌫' ? (
-                    <Ionicons name="backspace-outline" size={24} color={colors.ink as string} />
+                    <Ph name="backspace" size={24} color={colors.ink as string} />
                   ) : (
                     <Text maxFontSizeMultiplier={1.2} style={[styles.keyText, op && { color: colors.accent, fontSize: 26 }]}>{k}</Text>
                   )}
@@ -250,9 +250,11 @@ export function SpeedKeypad({ defaultWallet, initialKind = 'expense', presetWall
                 {saving && saving === target?.id ? (
                   <ActivityIndicator color={primary ? colors.onInk : c.fg} />
                 ) : (
-                  <Txt variant="heading" style={{ fontSize: 15 }} color={primary ? colors.onInk : c.deep}>
-                    {w === 'shared' ? '💑 Bersama' : '🔒 Pribadi'}
-                  </Txt>
+                  <IconLabel icon={w === 'shared' ? 'heart' : 'lock-simple'} weight="fill" size={16} gap={7} color={primary ? colors.onInk : c.deep}>
+                    <Txt variant="heading" style={{ fontSize: 15 }} color={primary ? colors.onInk : c.deep}>
+                      {w === 'shared' ? 'Bersama' : 'Pribadi'}
+                    </Txt>
+                  </IconLabel>
                 )}
               </Pressable>
             );

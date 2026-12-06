@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { CATEGORY_ICON, CategoryIcon, IconLabel, Ph, readableOn, WalletGlyph } from '@/components/Icon';
 import { AmountWarning } from '@/components/AmountWarning';
 import { BackButton, Button, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
 import {
@@ -15,7 +15,6 @@ import { useUserId } from '@/features/session';
 import type { Transaction, TxKind, Wallet } from '@/features/types';
 import { dayLabel, timeLabel } from '@/lib/dates';
 import { formatRupiah } from '@/lib/money';
-import { getProvider } from '@/lib/providers';
 import { PICKABLE_CATEGORIES, getCategory, type CategorySlug } from '@/parser/categories';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
@@ -101,7 +100,9 @@ function EditForm({ tx }: { tx: Transaction }) {
       {!editable ? (
         <>
           <View style={{ gap: space.sm }}>
-            <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 40 }}>{getCategory(tx.category_slug).emoji}</Text>
+            <View style={[styles.hero, { backgroundColor: getCategory(tx.category_slug).color + '24' }]}>
+              <CategoryIcon slug={getCategory(tx.category_slug).slug} color={getCategory(tx.category_slug).color} size={32} />
+            </View>
             <Txt variant="subtitle">{tx.note || getCategory(tx.category_slug).name}</Txt>
             <Txt variant="display" color={tx.kind === 'income' ? colors.success : colors.ink}>
               {tx.kind === 'income' ? '+' : '−'}{formatRupiah(tx.amount)}
@@ -111,7 +112,7 @@ function EditForm({ tx }: { tx: Transaction }) {
             </Txt>
           </View>
           <View style={styles.notice}>
-            <Ionicons name="information-circle-outline" size={18} color={colors.inkSoft as string} />
+            <Ph name="info" size={18} color={colors.inkSoft as string} />
             <Txt variant="caption" color={colors.inkSoft} style={{ flex: 1, lineHeight: 18 }}>
               {transfer
                 ? 'Pindah saldo tidak bisa diubah. Hapus, lalu buat lagi dari halaman dompetnya.'
@@ -155,7 +156,9 @@ function EditForm({ tx }: { tx: Transaction }) {
                 return (
                   <Pressable key={c.slug} onPress={() => setCategory(c.slug)} accessibilityRole="radio"
                     accessibilityState={{ selected: on }} style={[styles.chip, on && styles.chipOn]}>
-                    <Txt variant="label" color={on ? colors.selectedInk : colors.inkSoft}>{c.emoji} {c.name}</Txt>
+                    <IconLabel icon={CATEGORY_ICON[c.slug]} size={16} color={on ? colors.selectedInk : readableOn(c.color)}>
+                      <Txt variant="label" color={on ? colors.selectedInk : colors.inkSoft}>{c.name}</Txt>
+                    </IconLabel>
                   </Pressable>
                 );
               })}
@@ -167,11 +170,13 @@ function EditForm({ tx }: { tx: Transaction }) {
             <View style={styles.wrap}>
               {all.map((w) => {
                 const on = w.id === walletId;
-                const emoji = w.is_main === false ? w.emoji || getProvider(w.provider).emoji : w.type === 'shared' ? '💑' : '🔒';
                 return (
                   <Pressable key={w.id} onPress={() => setWalletId(w.id)} accessibilityRole="radio"
                     accessibilityState={{ selected: on }} style={[styles.chip, on && styles.chipOn]}>
-                    <Txt variant="label" color={on ? colors.selectedInk : colors.inkSoft}>{emoji} {wName(w)}</Txt>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <WalletGlyph wallet={w} size={16} color={on ? colors.selectedInk : colors.inkSoft} />
+                      <Txt variant="label" color={on ? colors.selectedInk : colors.inkSoft}>{wName(w)}</Txt>
+                    </View>
                   </Pressable>
                 );
               })}
@@ -189,7 +194,7 @@ function EditForm({ tx }: { tx: Transaction }) {
             <Txt variant="label">Tanggal</Txt>
             <View style={styles.dateRow}>
               <Pressable onPress={() => shiftDay(-1)} style={styles.dateBtn} accessibilityRole="button" accessibilityLabel="Sehari sebelumnya">
-                <Ionicons name="chevron-back" size={20} color={colors.ink as string} />
+                <Ph name="caret-left" size={20} weight="bold" color={colors.ink as string} />
               </Pressable>
               <View style={{ flex: 1, alignItems: 'center' }}>
                 <Txt variant="heading">{dayLabel(at, today)}</Txt>
@@ -197,7 +202,7 @@ function EditForm({ tx }: { tx: Transaction }) {
               </View>
               <Pressable onPress={() => canNext && shiftDay(1)} disabled={!canNext}
                 style={[styles.dateBtn, !canNext && { opacity: 0.3 }]} accessibilityRole="button" accessibilityLabel="Sehari sesudahnya">
-                <Ionicons name="chevron-forward" size={20} color={colors.ink as string} />
+                <Ph name="caret-right" size={20} weight="bold" color={colors.ink as string} />
               </Pressable>
             </View>
           </View>
@@ -218,6 +223,7 @@ function EditForm({ tx }: { tx: Transaction }) {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  hero: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   notice: {
     flexDirection: 'row', gap: space.sm, alignItems: 'flex-start', backgroundColor: colors.surface,
     borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: colors.border,

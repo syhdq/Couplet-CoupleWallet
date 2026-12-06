@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { IconLabel, Ph, ProviderIcon, readableOn, SpaceIcon, WalletGlyph, type PhName } from '@/components/Icon';
 import { TxRow } from '@/components/TxRow';
 import { BackButton, Button, Divider, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
 import {
@@ -18,7 +18,7 @@ import { formatRupiah } from '@/lib/money';
 import { getProvider } from '@/lib/providers';
 import { confirmAction } from '@/features/dialogs';
 import { showToast } from '@/features/toast';
-import { colors, fonts, radius, space, walletColor } from '@/theme/tokens';
+import { colors, fonts, isLight, radius, space, walletColor } from '@/theme/tokens';
 
 type Panel = null | 'transfer' | 'edit';
 
@@ -46,6 +46,7 @@ export default function WalletDetail() {
 
   const p = getProvider(wallet.provider);
   const wc = walletColor(wallet.type);
+  const iconInk = isLight ? wc.deep : wc.fg;
   const balance = balances.data?.get(wallet.id) ?? wallet.opening_balance;
   const profiles = new Map((couple.data?.members ?? []).map((m) => [m.id, m]));
 
@@ -67,7 +68,9 @@ export default function WalletDetail() {
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
         <View style={{ flex: 1 }}>
-          <Txt variant="caption">{wallet.type === 'private' ? '🔒 Hanya kamu' : '💑 Dompet bersama'}</Txt>
+          <IconLabel icon={wallet.type === 'private' ? 'lock-simple' : 'heart'} weight="fill" size={12} gap={5} color={wc.deep}>
+            <Txt variant="caption">{wallet.type === 'private' ? 'Hanya kamu' : 'Dompet bersama'}</Txt>
+          </IconLabel>
           <Txt variant="subtitle" numberOfLines={1}>{wallet.name}</Txt>
         </View>
       </View>
@@ -75,7 +78,7 @@ export default function WalletDetail() {
       {wallet.is_main ? <BudgetHero wallet={wallet} /> : (
         <View style={[styles.hero, { borderColor: p.color + '66' }]}>
           <View style={[styles.badge, { backgroundColor: p.color + '2E' }]}>
-            <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 26 }}>{wallet.emoji || p.emoji}</Text>
+            <ProviderIcon provider={p.id} size={28} weight="fill" color={readableOn(p.color)} />
           </View>
           <Txt variant="caption">Saldo</Txt>
           <Txt variant="display" color={balance < 0 ? colors.danger : colors.ink} numberOfLines={1} adjustsFontSizeToFit>
@@ -86,14 +89,14 @@ export default function WalletDetail() {
       )}
 
       <View style={styles.actions}>
-        <Action icon="add" label="Catat" color={wc.fg}
+        <Action icon="plus" label="Catat" color={iconInk}
           onPress={() => router.push({ pathname: '/quick-add', params: { walletId: wallet.id, wallet: wallet.type } })} />
-        <Action icon="swap-horizontal" label="Pindah saldo" color={wc.fg} active={panel === 'transfer'}
+        <Action icon="arrows-left-right" label="Pindah saldo" color={iconInk} active={panel === 'transfer'}
           onPress={() => setPanel(panel === 'transfer' ? null : 'transfer')} />
         {wallet.is_main ? (
-          <Action icon="options-outline" label="Atur budget" color={wc.fg} onPress={() => router.push('/settings')} />
+          <Action icon="gear-six" label="Atur budget" color={iconInk} onPress={() => router.push('/settings')} />
         ) : (
-          <Action icon="create-outline" label="Ubah" color={wc.fg} active={panel === 'edit'}
+          <Action icon="pencil-simple" label="Ubah" color={iconInk} active={panel === 'edit'}
             onPress={() => setPanel(panel === 'edit' ? null : 'edit')} />
         )}
       </View>
@@ -143,7 +146,6 @@ function BudgetHero({ wallet }: { wallet: Wallet }) {
   const reserved = due.reduce((s, b) => s + b.amount, 0);
   const s = computeSafeToSpend(wallet.monthly_budget, txs, now, reserved);
   const over = s.remainingToday < 0;
-  const emoji = wallet.type === 'shared' ? '💑' : '🔒';
 
   if (!s.hasBudget) {
     return (
@@ -159,7 +161,9 @@ function BudgetHero({ wallet }: { wallet: Wallet }) {
 
   return (
     <View style={styles.hero}>
-      <Txt variant="caption">{emoji} {over ? 'Lewat jatah hari ini' : 'Aman dipakai hari ini'}</Txt>
+      <IconLabel icon={wallet.type === 'shared' ? 'heart' : 'lock-simple'} weight="fill" size={12} gap={5} color={colors.muted as string}>
+        <Txt variant="caption">{over ? 'Lewat jatah hari ini' : 'Aman dipakai hari ini'}</Txt>
+      </IconLabel>
       <Txt variant="display" color={over ? colors.danger : colors.ink} numberOfLines={1} adjustsFontSizeToFit>
         {formatRupiah(Math.abs(s.remainingToday))}
       </Txt>
@@ -190,12 +194,12 @@ function CalcRow({ label, value, strong }: { label: string; value: string; stron
 }
 
 function Action({ icon, label, color, onPress, active }: {
-  icon: keyof typeof Ionicons.glyphMap; label: string; color: string; onPress: () => void; active?: boolean;
+  icon: PhName; label: string; color: string; onPress: () => void; active?: boolean;
 }) {
   return (
     <Pressable onPress={onPress} style={styles.action} accessibilityRole="button" accessibilityLabel={label}>
       <View style={[styles.actionIcon, active && { backgroundColor: colors.selectedSoft, borderColor: colors.accent }]}>
-        <Ionicons name={icon} size={20} color={color} />
+        <Ph name={icon} size={22} color={color} />
       </View>
       <Txt variant="caption" color={colors.inkSoft} style={{ fontFamily: fonts.semibold }}>{label}</Txt>
     </Pressable>
@@ -237,9 +241,9 @@ function TransferPanel({ wallet, others, balance, onDone }: { wallet: Wallet; ot
           return (
             <Pressable key={w.id} onPress={() => setTarget(w.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}
               style={[styles.target, on && { borderColor: colors.accent, backgroundColor: colors.selectedSoft }]}>
-              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 14 }}>{w.emoji}</Text>
+              <WalletGlyph wallet={w} size={16} color={on ? colors.selectedInk : colors.inkSoft} />
               <Txt variant="label" color={on ? colors.selectedInk : colors.ink}>{w.name}</Txt>
-              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 10 }}>{w.type === 'private' ? '🔒' : '💑'}</Text>
+              <SpaceIcon type={w.type} size={11} color={on ? colors.selectedInk : colors.muted as string} />
             </Pressable>
           );
         })}

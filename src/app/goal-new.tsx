@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Glyph } from '@/components/Icon';
 import { EmojiPicker } from '@/components/EmojiPicker';
 import { BackButton, Button, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
 import { useCouple, useCreateGoal } from '@/features/data';
@@ -64,7 +65,10 @@ export default function NewGoal() {
           {PRESETS.map((p) => (
             <Pressable key={p.name} onPress={() => { setName(p.name); setEmoji(p.emoji); }}
               style={[styles.chip, name === p.name && styles.chipOn]}>
-              <Txt variant="caption" color={name === p.name ? colors.selectedInk : colors.inkSoft}>{p.emoji} {p.name}</Txt>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Glyph value={p.emoji} size={15} color={name === p.name ? colors.selectedInk : colors.inkSoft} />
+                <Txt variant="caption" color={name === p.name ? colors.selectedInk : colors.inkSoft}>{p.name}</Txt>
+              </View>
             </Pressable>
           ))}
         </View>
@@ -98,8 +102,8 @@ export default function NewGoal() {
           value={type}
           onChange={setType}
           options={[
-            { value: 'shared', label: '💑 Kami berdua' },
-            { value: 'private', label: '🔒 Hanya aku' },
+            { value: 'shared', label: 'Kami berdua', icon: 'heart' },
+            { value: 'private', label: 'Hanya aku', icon: 'lock-simple' },
           ]}
         />
         <Txt variant="caption">

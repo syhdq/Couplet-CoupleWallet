@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
+import { Ph } from '@/components/Icon';
 import { BackButton, Button, ErrorText, Field, Screen, Txt } from '@/components/ui';
 import { friendlyError } from '@/features/errors';
 import { supabase } from '@/lib/supabase';
@@ -33,7 +34,7 @@ export default function SignUp() {
     return (
       <Screen>
         <View style={{ gap: space.md, marginTop: space.xxxl }}>
-          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 48 }}>📬</Text>
+          <Ph name="envelope-simple" size={48} weight="fill" color={colors.accent as string} />
           <Txt variant="display">Cek email kamu</Txt>
           <Txt color={colors.inkSoft}>
             Link konfirmasi sudah dikirim ke {email}. Buka link itu, lalu kembali ke sini untuk masuk.

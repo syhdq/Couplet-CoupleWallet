@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Glyph, GOAL_GLYPH } from '@/components/Icon';
 import { colors, radius } from '@/theme/tokens';
 
 export const AVATAR_EMOJIS = ['🙂', '😎', '🥰', '🧔', '👩', '👨', '👩‍🦱', '🧕', '🐻', '🐱', '🦊', '🌻', '☀️', '🌙', '🍓', '🍵'];
@@ -13,9 +14,11 @@ export function EmojiPicker({ value, onChange, emojis = AVATAR_EMOJIS, size = 54
         <Pressable
           key={e}
           onPress={() => onChange(e)}
-          accessibilityLabel={`Emoji ${e}`}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: value === e }}
+          accessibilityLabel={GOAL_GLYPH[e] ? `Ikon ${GOAL_GLYPH[e].replace(/-/g, ' ')}` : `Emoji ${e}`}
           style={[styles.cell, { width: size, height: size }, value === e && styles.active]}>
-          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: size * 0.48 }}>{e}</Text>
+          <Glyph value={e} size={size * 0.5} color={value === e ? colors.kunyit : colors.inkSoft} />
         </Pressable>
       ))}
     </View>

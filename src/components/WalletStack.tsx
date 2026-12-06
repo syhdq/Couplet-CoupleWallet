@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { Ph, ProviderIcon } from '@/components/Icon';
 import { Avatar, Txt } from '@/components/ui';
 import type { Profile, WalletType } from '@/features/types';
 import type { SafeToSpend } from '@/lib/budget';
@@ -28,11 +29,11 @@ const SPRING = { damping: 18, stiffness: 190, mass: 0.9 };
 /** Kartu utama (Bersama/Pribadi, menampilkan jatah aman) atau dompet tambahan (GoPay, DANA, … menampilkan saldo). */
 export type StackCard =
   | { key: string; kind: 'main'; type: WalletType; safe: SafeToSpend; members: (Profile | null | undefined)[] }
-  | { key: string; kind: 'extra'; type: WalletType; name: string; emoji: string; provider: ProviderInfo; balance: number };
+  | { key: string; kind: 'extra'; type: WalletType; name: string; provider: ProviderInfo; balance: number };
 
 /**
  * Palet tumpukan "harbor": kartu depan paling terang, tiap lapis di belakangnya makin gelap.
- * Warna mengikuti posisi di tumpukan, bukan dompetnya; identitas dompet ada di nama & emojinya.
+ * Warna mengikuti posisi di tumpukan, bukan dompetnya; identitas dompet ada di nama & ikonnya.
  */
 const DEPTH_FILL = ['#B6BEC1', '#9BA8AB', '#4A5C6A', '#253745', '#11212D'];
 const DEPTH_STOPS = DEPTH_FILL.map((_, i) => i);
@@ -183,6 +184,11 @@ function WalletCard({ card, depth, layers, step, dragX, toss, onPress }: {
   const nameInk = useAnimatedStyle(() => ({
     color: interpolateColor(d.get(), DEPTH_STOPS, NAME_INK),
   }));
+  // Ikon dompet hanya terbaca di atas kartu terang (depan): ciut dan pudar saat kartu mundur
+  const iconSlot = useAnimatedStyle(() => ({
+    width: interpolate(d.get(), [0, 0.6], [22, 0], Extrapolation.CLAMP),
+    opacity: interpolate(d.get(), [0, 0.5], [1, 0], Extrapolation.CLAMP),
+  }));
 
   const name = cardLabel(card);
   const extra = card.kind === 'extra';
@@ -227,10 +233,14 @@ function WalletCard({ card, depth, layers, step, dragX, toss, onPress }: {
             start={{ x: 0, y: 0 }} end={{ x: 0, y: 0.6 }} style={StyleSheet.absoluteFill} />
 
           <View style={styles.top}>
-            <Animated.Text style={[styles.name, nameInk]} numberOfLines={1}>
-              {card.kind === 'main' ? (card.type === 'shared' ? '💑  ' : '🔒  ') : `${card.emoji || card.provider.emoji}  `}
-              {name}
-            </Animated.Text>
+            <View style={styles.nameRow}>
+              <Animated.View style={[styles.iconSlot, iconSlot]}>
+                {card.kind === 'main'
+                  ? <Ph name={card.type === 'shared' ? 'heart' : 'lock-simple'} size={16} weight="fill" color={INK} />
+                  : <ProviderIcon provider={card.provider.id} size={17} weight="fill" color={INK} />}
+              </Animated.View>
+              <Animated.Text style={[styles.name, nameInk]} numberOfLines={1}>{name}</Animated.Text>
+            </View>
             {card.kind === 'main' && card.type === 'shared' ? (
               <View style={{ flexDirection: 'row' }}>
                 {card.members.filter(Boolean).map((m, i) => (
@@ -241,7 +251,7 @@ function WalletCard({ card, depth, layers, step, dragX, toss, onPress }: {
               </View>
             ) : (
               <Animated.Text style={[styles.tag, nameInk]}>
-                {card.kind === 'main' ? 'Hanya kamu' : card.type === 'shared' ? '💑 Bersama' : '🔒 Pribadi'}
+                {card.kind === 'main' ? 'Hanya kamu' : card.type === 'shared' ? 'Bersama' : 'Pribadi'}
               </Animated.Text>
             )}
           </View>
@@ -275,6 +285,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between', overflow: 'hidden',
   },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, minHeight: 24 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  iconSlot: { overflow: 'hidden', justifyContent: 'center' },
   name: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 14 },
   tag: { fontFamily: fonts.semibold, fontSize: 12.5, lineHeight: 17, opacity: 0.72 },
   amount: { fontFamily: fonts.display, fontSize: 34, lineHeight: 42, letterSpacing: -1.3 },

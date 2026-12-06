@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Ph, ProviderIcon, readableOn } from '@/components/Icon';
 import { Txt } from '@/components/ui';
 import type { Wallet } from '@/features/types';
 import { formatCompact } from '@/lib/money';
@@ -50,12 +51,12 @@ export function WalletChips({
                 <ActivityIndicator size="small" color={on ? colors.onAccent : colors.accent} />
               ) : (
                 <>
-                  <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 15 }}>{w.emoji || p.emoji}</Text>
+                  <ProviderIcon provider={p.id} size={17} weight="fill" color={on ? colors.onAccent : readableOn(p.color)} />
                   <Txt variant="label" style={{ fontFamily: fonts.bold }} color={on ? colors.onAccent : colors.ink}>{w.name}</Txt>
                   {bal !== undefined ? (
                     <Txt variant="caption" color={on ? colors.onAccentMuted : colors.muted}>{formatCompact(bal)}</Txt>
                   ) : null}
-                  <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 10 }}>{w.type === 'private' ? '🔒' : '💑'}</Text>
+                  <Ph name={w.type === 'private' ? 'lock-simple' : 'heart'} size={12} weight="fill" color={on ? colors.onAccentMuted : colors.muted} />
                 </>
               )}
             </Pressable>

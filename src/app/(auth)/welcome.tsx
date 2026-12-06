@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Ph, type PhName } from '@/components/Icon';
 import { Button, Grain, Txt } from '@/components/ui';
 import { colors, radius, space } from '@/theme/tokens';
 
 const POINTS = [
-  { emoji: '💬', bg: colors.kunyitSoft, title: 'Catat seperti chat', body: 'Tulis “kopi 35rb”, kategorinya terisi sendiri.' },
-  { emoji: '💑', bg: colors.sharedSoft, title: 'Satu dompet untuk berdua', body: 'Kalian melihat catatan yang sama, langsung tersinkron.' },
-  { emoji: '🔒', bg: colors.privateSoft, title: 'Dompet pribadi tetap rahasia', body: 'Pasanganmu tidak bisa melihat transaksi pribadimu.' },
+  { icon: 'chat-circle-text' as PhName, fg: colors.kunyit, bg: colors.kunyitSoft, title: 'Catat seperti chat', body: 'Tulis “kopi 35rb”, kategorinya terisi sendiri.' },
+  { icon: 'heart' as PhName, fg: colors.sharedDeep, bg: colors.sharedSoft, title: 'Satu dompet untuk berdua', body: 'Kalian melihat catatan yang sama, langsung tersinkron.' },
+  { icon: 'lock-simple' as PhName, fg: colors.privateDeep, bg: colors.privateSoft, title: 'Dompet pribadi tetap rahasia', body: 'Pasanganmu tidak bisa melihat transaksi pribadimu.' },
 ];
 
 export default function Welcome() {
@@ -31,7 +32,7 @@ export default function Welcome() {
         {POINTS.map((p) => (
           <View key={p.title} style={styles.point}>
             <View style={[styles.tile, { backgroundColor: p.bg }]}>
-              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>{p.emoji}</Text>
+              <Ph name={p.icon} size={24} weight="fill" color={p.fg} />
             </View>
             <View style={{ flex: 1, gap: 1 }}>
               <Txt variant="heading">{p.title}</Txt>

@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { CategoryIcon, Ph, type PhName } from '@/components/Icon';
 import { BackButton, Button, Card, Screen, SectionTitle, Txt } from '@/components/ui';
 import { MAX_VOICE_SECONDS } from '@/features/voice';
 import { getCategory } from '@/parser/categories';
@@ -40,7 +40,7 @@ export default function Help() {
             <View key={e.input} style={[styles.example, i > 0 && styles.rule]}>
               <View style={styles.bubble}><Txt color={colors.onInverse} numberOfLines={1}>{e.input}</Txt></View>
               <View style={styles.result}>
-                <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 16 }}>{c.emoji}</Text>
+                <CategoryIcon slug={c.slug} color={c.color} size={18} />
                 <Txt variant="label" color={colors.ink} style={{ fontFamily: fonts.semibold }}>{e.amount}</Txt>
                 <Txt variant="caption" style={{ flexShrink: 1 }}>{c.name}{e.extra ? `, ${e.extra}` : ''}</Txt>
               </View>
@@ -55,16 +55,16 @@ export default function Help() {
 
       <SectionTitle>Cara lain</SectionTitle>
       <Card style={{ gap: space.md }}>
-        <Way icon="mic" title={`Suara, maks. ${MAX_VOICE_SECONDS} detik`}>
+        <Way icon="microphone" title={`Suara, maks. ${MAX_VOICE_SECONDS} detik`}>
           Ketuk mikrofon di kolom Catat. Boleh beberapa sekaligus: “kopi dua puluh ribu, terus parkir lima ribu”.
         </Way>
-        <Way icon="camera-outline" title="Foto struk">
+        <Way icon="camera" title="Foto struk">
           Ketuk kamera. Total, nama toko, dan tanggal struk dibaca otomatis. Cek dulu sebelum memilih dompet.
         </Way>
-        <Way icon="keypad-outline" title="Keypad">
-          Ganti ke 🔢 Keypad untuk mengetik angka. Bisa menghitung langsung, misalnya 120000÷3. Tekan lama tombol + untuk langsung ke sini.
+        <Way icon="calculator" title="Keypad">
+          Ganti ke Keypad untuk mengetik angka. Bisa menghitung langsung, misalnya 120000÷3. Tekan lama tombol + untuk langsung ke sini.
         </Way>
-        <Way icon="repeat" title="Catat lagi">
+        <Way icon="arrow-counter-clockwise" title="Catat lagi">
           Catatan yang sering kamu ulang muncul di atas kolom Catat. Satu ketukan untuk mengisi lagi.
         </Way>
       </Card>
@@ -89,7 +89,7 @@ export default function Help() {
           Ringkasan 3 bulan terakhir dari dompet yang bisa kamu buka: total per kategori, catatan yang sering muncul, budget, target tabungan, dan tagihan.
         </Txt>
         <View style={styles.lock}>
-          <Ionicons name="lock-closed" size={15} color={colors.privateDeep} style={{ marginTop: 2 }} />
+          <View style={{ marginTop: 2 }}><Ph name="lock-simple" size={16} weight="fill" color={colors.privateDeep} /></View>
           <Txt variant="caption" color={colors.privateDeep} style={{ flex: 1, lineHeight: 18 }}>
             Dompet Pribadi pasanganmu tidak pernah ikut terbaca, karena database tidak memberikannya ke akunmu.
           </Txt>
@@ -104,10 +104,10 @@ export default function Help() {
   );
 }
 
-function Way({ icon, title, children }: { icon: React.ComponentProps<typeof Ionicons>['name']; title: string; children: string }) {
+function Way({ icon, title, children }: { icon: PhName; title: string; children: string }) {
   return (
     <View style={styles.way}>
-      <View style={styles.wayIcon}><Ionicons name={icon} size={18} color={colors.accent} /></View>
+      <View style={styles.wayIcon}><Ph name={icon} size={20} color={colors.accent} /></View>
       <View style={{ flex: 1, gap: 2 }}>
         <Txt variant="heading">{title}</Txt>
         <Txt variant="caption" style={{ lineHeight: 18 }}>{children}</Txt>

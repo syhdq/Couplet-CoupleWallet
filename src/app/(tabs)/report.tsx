@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { CATEGORY_ICON, CategoryIcon, Ph, readableOn, type PhName } from '@/components/Icon';
 import { DonutChart } from '@/components/DonutChart';
 import { Pills, Screen, SectionTitle, Txt, useFocusRing } from '@/components/ui';
 import { askCouplet, assistantErrorMessage, useAssistantContext, type AiAnswer, type Scope } from '@/features/assistant';
@@ -51,9 +51,9 @@ export default function Report() {
   const [picked, setPicked] = useState<string | null>(null);
   const sel = groups.find((g) => g.slug === picked) ?? null;
   const groupInfo = (slug: string, i: number) => {
-    if (slug === OTHER_GROUP) return { emoji: '•••', name: 'Kategori lain', color: OTHER_COLOR };
+    if (slug === OTHER_GROUP) return { icon: 'dots-three' as PhName, name: 'Kategori lain', color: OTHER_COLOR };
     const cat = getCategory(slug);
-    return { emoji: cat.emoji, name: cat.name, color: SLICE_COLORS[i] };
+    return { icon: CATEGORY_ICON[cat.slug], name: cat.name, color: SLICE_COLORS[i] };
   };
   const top = biggest(txs, 5);
 
@@ -83,11 +83,11 @@ export default function Report() {
           <Txt variant="display">{monthName(month)}</Txt>
         </View>
         <Pressable onPress={() => setMonth((m) => addMonths(m, -1))} hitSlop={8} style={styles.arrow} accessibilityLabel="Bulan sebelumnya">
-          <Ionicons name="chevron-back" size={20} color={colors.ink} />
+          <Ph name="caret-left" size={20} weight="bold" color={colors.ink} />
         </Pressable>
         <Pressable onPress={() => !isCurrent && setMonth((m) => addMonths(m, 1))} disabled={isCurrent} hitSlop={8}
           style={[styles.arrow, isCurrent && { opacity: 0.3 }]} accessibilityLabel="Bulan berikutnya">
-          <Ionicons name="chevron-forward" size={20} color={colors.ink} />
+          <Ph name="caret-right" size={20} weight="bold" color={colors.ink} />
         </Pressable>
       </View>
 
@@ -96,8 +96,8 @@ export default function Report() {
         onChange={setScope}
         options={[
           { value: 'all', label: 'Semua' },
-          { value: 'shared', label: '💑 Bersama' },
-          { value: 'private', label: '🔒 Pribadi' },
+          { value: 'shared', label: 'Bersama', icon: 'heart' },
+          { value: 'private', label: 'Pribadi', icon: 'lock-simple' },
         ]}
       />
 
@@ -107,7 +107,7 @@ export default function Report() {
         <Txt variant="hero" numberOfLines={1} adjustsFontSizeToFit>{formatRupiah(spent)}</Txt>
         {change !== null ? (
           <View style={styles.changeRow}>
-            <Ionicons name={change > 0 ? 'trending-up' : 'trending-down'} size={16}
+            <Ph name={change > 0 ? 'trend-up' : 'trend-down'} size={17} weight="bold"
               color={(change > 0 ? colors.danger : colors.success) as string} />
             <Txt variant="label" color={change > 0 ? colors.danger : colors.success}>
               {changeText(change)}{' '}
@@ -140,7 +140,7 @@ export default function Report() {
               segments={groups.map((g, i) => ({ key: g.slug, value: g.total, color: groupInfo(g.slug, i).color, label: shortName(g.slug, groupInfo(g.slug, i).name) }))}>
               {sel ? (
                 <>
-                  <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>{groupInfo(sel.slug, groups.indexOf(sel)).emoji}</Text>
+                  <Ph name={groupInfo(sel.slug, groups.indexOf(sel)).icon} size={24} color={readableOn(groupInfo(sel.slug, groups.indexOf(sel)).color)} />
                   <Txt variant="caption" numberOfLines={1}>{groupInfo(sel.slug, groups.indexOf(sel)).name}</Txt>
                   <Txt variant="subtitle" numberOfLines={1} adjustsFontSizeToFit style={styles.donutTotal}>{formatCompact(sel.total)}</Txt>
                   <Txt variant="caption">{Math.round(sel.share * 100)}%</Txt>
@@ -167,7 +167,10 @@ export default function Report() {
                   style={[styles.legendRow, on && { backgroundColor: colors.surfaceAlt }, sel && !on && { opacity: 0.55 }]}>
                   <View style={[styles.swatch, { backgroundColor: info.color }]} />
                   <View style={{ flex: 1, gap: 1 }}>
-                    <Txt variant="heading" numberOfLines={1}>{info.emoji === '•••' ? '' : `${info.emoji}  `}{info.name}</Txt>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                      <Ph name={info.icon} size={16} color={readableOn(info.color)} />
+                      <Txt variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>{info.name}</Txt>
+                    </View>
                     <Txt variant="caption" numberOfLines={1}>
                       {g.count} transaksi
                       {delta !== null && Math.abs(delta) >= 10 ? (
@@ -194,7 +197,7 @@ export default function Report() {
               <Txt variant="label" color={colors.accent} style={{ fontFamily: fonts.semibold }}>
                 Lihat transaksi {groupInfo(sel.slug, groups.indexOf(sel)).name}
               </Txt>
-              <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+              <Ph name="caret-right" size={16} weight="bold" color={colors.accent} />
             </Pressable>
           ) : null}
         </View>
@@ -243,7 +246,7 @@ export default function Report() {
               const cat = getCategory(t.category_slug);
               return (
                 <View key={`${t.occurred_at}-${i}`} style={styles.topRow}>
-                  <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 20 }}>{cat.emoji}</Text>
+                  <View style={[styles.topIcon, { backgroundColor: cat.color + '24' }]}><CategoryIcon slug={cat.slug} color={cat.color} size={20} /></View>
                   <View style={{ flex: 1 }}>
                     <Txt variant="heading" numberOfLines={1}>{t.note || cat.name}</Txt>
                     <Txt variant="caption" numberOfLines={1}>{new Date(t.occurred_at).getDate()} {monthName(month)}, {walletName(t.wallet_id)}</Txt>
@@ -323,12 +326,15 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
       <Pressable onPress={() => setOpen((v) => !v)} style={styles.aiHead} accessibilityRole="button"
         accessibilityState={{ expanded: open }} accessibilityLabel="Couplet AI, ringkas atau tanya soal bulan ini">
         <View style={{ flex: 1, gap: 2 }}>
-          <Txt variant="heading"><Txt variant="heading" color={colors.accent}>✦</Txt> Couplet AI</Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+            <Ph name="sparkle" size={17} weight="fill" color={colors.accent as string} />
+            <Txt variant="heading">Couplet AI</Txt>
+          </View>
           <Txt variant="caption">
             {open ? 'Gemini hanya membaca ringkasan angka, bukan seluruh catatanmu.' : 'Ringkas bulan ini atau tanya soal pengeluaranmu.'}
           </Txt>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted as string} />
+        <Ph name={open ? 'caret-up' : 'caret-down'} size={20} color={colors.muted as string} />
       </Pressable>
       {open ? (
       <>
@@ -359,7 +365,7 @@ function AiCard({ ready, build, hasData }: { ready: boolean; build: () => unknow
           onSubmitEditing={() => ask(q)} editable={ready} />
         <Pressable onPress={() => ask(q)} disabled={!q.trim() || !ready} style={[styles.askSend, !q.trim() && { opacity: 0.35 }]}
           accessibilityLabel="Kirim pertanyaan">
-          <Ionicons name="arrow-up" size={18} color={colors.onPrimary as string} />
+          <Ph name="arrow-up" size={18} weight="bold" color={colors.onPrimary as string} />
         </Pressable>
       </View>
       {asked.length === 0 ? (
@@ -441,6 +447,7 @@ const styles = StyleSheet.create({
     flex: 1, alignItems: 'center', gap: 2, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface,
     borderWidth: 1, borderColor: colors.border,
   },
+  topIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 4 },
   ai: {
     gap: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface,

@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -6,15 +5,17 @@ import type { BottomTabBarProps } from 'expo-router/tabs';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Ph, type PhName } from '@/components/Icon';
 import { Txt } from '@/components/ui';
 import { getActiveWallet } from '@/features/activeWallet';
 import { colors, DOCK_GAP, DOCK_HEIGHT, edge, fonts, radius, shadow, space } from '@/theme/tokens';
 
-const ITEMS: Record<string, { label: string; icon: keyof typeof Ionicons.glyphMap; iconActive: keyof typeof Ionicons.glyphMap }> = {
-  index: { label: 'Beranda', icon: 'home-outline', iconActive: 'home' },
-  transactions: { label: 'Transaksi', icon: 'receipt-outline', iconActive: 'receipt' },
-  report: { label: 'Laporan', icon: 'pie-chart-outline', iconActive: 'pie-chart' },
-  plan: { label: 'Rencana', icon: 'flag-outline', iconActive: 'flag' },
+// Aktif = bobot fill, tidak aktif = regular: pasangan Phosphor yang memang dirancang untuk ini
+const ITEMS: Record<string, { label: string; icon: PhName }> = {
+  index: { label: 'Beranda', icon: 'house' },
+  transactions: { label: 'Transaksi', icon: 'receipt' },
+  report: { label: 'Laporan', icon: 'chart-pie' },
+  plan: { label: 'Rencana', icon: 'flag' },
 };
 
 const tap = () => {
@@ -51,7 +52,7 @@ export function Dock({ state, navigateToTab }: BottomTabBarProps) {
         accessibilityLabel={item.label}
         onPress={() => { tap(); navigateToTab(route.key); }}
         style={styles.tab}>
-        <Ionicons name={active ? item.iconActive : item.icon} size={22} color={(active ? colors.accent : colors.muted) as string} />
+        <Ph name={item.icon} size={24} weight={active ? 'fill' : 'regular'} color={(active ? colors.accent : colors.muted) as string} />
         <Txt variant="caption" maxFontSizeMultiplier={1.15} color={active ? colors.accent : colors.muted} style={styles.tabLabel}>{item.label}</Txt>
         <View style={[styles.dot, { opacity: active ? 1 : 0 }]} />
       </Pressable>
@@ -72,7 +73,7 @@ export function Dock({ state, navigateToTab }: BottomTabBarProps) {
           style={({ pressed }) => [styles.add, !wide && styles.addRound, pressed && { transform: [{ scale: 0.95 }] }]}>
           <LinearGradient pointerEvents="none" colors={[colors.primaryTop, colors.primary]}
             style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]} />
-          <Ionicons name="add" size={wide ? 22 : 28} color={colors.onPrimary} />
+          <Ph name="plus" size={wide ? 20 : 26} weight="bold" color={colors.onPrimary} />
           {wide ? <Txt maxFontSizeMultiplier={1.15} style={styles.addLabel} color={colors.onPrimary}>Catat</Txt> : null}
         </Pressable>
         {tab('report')}

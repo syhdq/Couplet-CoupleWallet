@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -9,6 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CATEGORY_ICON, CategoryIcon, IconLabel, Ph, readableOn } from '@/components/Icon';
 import { AmountWarning } from '@/components/AmountWarning';
 import { SpeedKeypad } from '@/components/SpeedKeypad';
 import { WalletChips } from '@/components/WalletChips';
@@ -299,14 +299,14 @@ export default function QuickAdd() {
       <View style={styles.header}>
         <Txt variant="title">{incomeMode ? 'Catat pemasukan' : 'Catat'}</Txt>
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.close} accessibilityLabel="Tutup">
-          <Ionicons name="close" size={22} color={colors.ink} />
+          <Ph name="x" size={22} color={colors.ink} />
         </Pressable>
       </View>
       <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
         <Pills<Mode>
           value={mode ?? 'chat'}
           onChange={setMode}
-          options={[{ value: 'chat', label: '💬 Chat' }, { value: 'keypad', label: '🔢 Keypad' }]}
+          options={[{ value: 'chat', label: 'Chat', icon: 'chat-circle-text' }, { value: 'keypad', label: 'Keypad', icon: 'calculator' }]}
         />
         <View style={{ marginTop: space.sm }}><OfflineBanner /></View>
       </View>
@@ -344,7 +344,7 @@ export default function QuickAdd() {
                     <Pressable key={t.id} onPress={() => repeat(t)} accessibilityRole="button"
                       accessibilityLabel={`Catat lagi ${t.note || c.name}, ${formatRupiah(t.amount)}`}
                       style={({ pressed }) => [styles.repeatChip, pressed && { borderColor: colors.accent }]}>
-                      <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 16 }}>{c.emoji}</Text>
+                      <CategoryIcon slug={c.slug} color={c.color} size={18} />
                       <Txt variant="label" color={colors.ink} numberOfLines={1} style={{ flexShrink: 1 }}>{t.note || c.name}</Txt>
                       <Txt variant="label" color={colors.inkSoft}>{formatRupiah(t.amount)}</Txt>
                     </Pressable>
@@ -359,7 +359,7 @@ export default function QuickAdd() {
                 <Image source={{ uri: d.receipt.uri }} style={styles.receiptThumb} accessibilityLabel="Foto struk" />
               ) : d.voice ? (
                 <View style={[styles.userBubble, styles.voiceBubble]}>
-                  <Ionicons name="mic" size={16} color={colors.onInverse as string} />
+                  <Ph name="microphone" size={16} weight="fill" color={colors.onInverse as string} />
                   <Txt color={colors.onInverse} style={{ flexShrink: 1 }}>{d.voice === 'pending' ? d.raw : `“${d.raw}”`}</Txt>
                 </View>
               ) : (
@@ -402,7 +402,7 @@ export default function QuickAdd() {
         {voice.active ? (
           <View style={styles.inputBar}>
             <Pressable onPress={voice.cancel} style={styles.camera} accessibilityRole="button" accessibilityLabel="Batalkan rekaman">
-              <Ionicons name="trash-outline" size={21} color={colors.danger as string} />
+              <Ph name="trash" size={22} color={colors.danger as string} />
             </Pressable>
             <View style={[styles.input, styles.recording]} accessibilityLiveRegion="polite">
               <View style={styles.recDot} />
@@ -410,13 +410,13 @@ export default function QuickAdd() {
               <Txt variant="caption" style={{ flex: 1 }} numberOfLines={1}>Merekam, maks. {clock(MAX_VOICE_SECONDS)}</Txt>
             </View>
             <Pressable onPress={voice.stop} style={styles.send} accessibilityRole="button" accessibilityLabel="Selesai merekam">
-              <Ionicons name="stop" size={20} color={colors.onPrimary as string} />
+              <Ph name="stop" size={20} weight="fill" color={colors.onPrimary as string} />
             </Pressable>
           </View>
         ) : (
         <View style={styles.inputBar}>
           <Pressable onPress={askScan} style={styles.camera} accessibilityRole="button" accessibilityLabel="Scan struk">
-            <Ionicons name="camera-outline" size={22} color={colors.accent as string} />
+            <Ph name="camera" size={24} color={colors.accent as string} />
           </Pressable>
           <TextInput maxFontSizeMultiplier={1.35}
             value={text}
@@ -433,12 +433,12 @@ export default function QuickAdd() {
           />
           {text.trim() ? (
             <Pressable onPress={() => submit()} style={styles.send} accessibilityRole="button" accessibilityLabel="Kirim">
-              <Ionicons name="arrow-up" size={22} color={colors.onPrimary as string} />
+              <Ph name="arrow-up" size={22} weight="bold" color={colors.onPrimary as string} />
             </Pressable>
           ) : (
             <Pressable onPress={voice.start} disabled={voice.starting} style={[styles.send, voice.starting && { opacity: 0.5 }]}
               accessibilityRole="button" accessibilityLabel="Catat lewat suara">
-              <Ionicons name="mic" size={22} color={colors.onPrimary as string} />
+              <Ph name="microphone" size={22} weight="fill" color={colors.onPrimary as string} />
             </Pressable>
           )}
         </View>
@@ -478,10 +478,10 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
     const queued = pendingIds.has(draft.saved.txId);
     return (
       <View style={[styles.savedCard, { backgroundColor: c.bg }]}>
-        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 18 }}>✅</Text>
+        <Ph name="check-circle" size={22} weight="fill" color={c.deep} />
         <View style={{ flex: 1 }}>
           <Txt variant="heading" color={c.deep}>{queued ? `Disimpan di HP untuk ${draft.saved.name}` : `Tersimpan di ${draft.saved.name}`}</Txt>
-          <Txt variant="caption">{cat.emoji} {parsed.note || cat.name}, {formatRupiah(parsed.amount ?? 0)}</Txt>
+          <Txt variant="caption">{parsed.note || cat.name}, {formatRupiah(parsed.amount ?? 0)}</Txt>
         </View>
         <Pressable onPress={onUndo} hitSlop={10}><Txt variant="label" color={colors.accent}>Urungkan</Txt></Pressable>
       </View>
@@ -493,7 +493,7 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <Pressable onPress={() => setPickCategory((v) => !v)} style={[styles.catIcon, { backgroundColor: cat.color + '22' }]}
           accessibilityLabel="Ganti kategori">
-          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 26 }}>{cat.emoji}</Text>
+          <CategoryIcon slug={cat.slug} color={cat.color} size={28} />
         </Pressable>
         <View style={{ flex: 1, gap: 2 }}>
           <TextInput maxFontSizeMultiplier={1.35}
@@ -520,7 +520,7 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
           <Txt variant="caption" color={parsed.kind === 'income' ? colors.success : colors.inkSoft}>
             {parsed.kind === 'income' ? 'Pemasukan' : 'Pengeluaran'}
           </Txt>
-          <Ionicons name="swap-horizontal" size={13} color={(parsed.kind === 'income' ? colors.success : colors.muted) as string} />
+          <Ph name="arrows-left-right" size={14} color={(parsed.kind === 'income' ? colors.success : colors.muted) as string} />
         </Pressable>
       </View>
 
@@ -530,7 +530,9 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
             <Pressable key={c.slug}
               onPress={() => { onChange({ categorySlug: c.slug, kind: c.slug === 'pemasukan' ? 'income' : 'expense' }); setPickCategory(false); }}
               style={[styles.catChip, c.slug === parsed.categorySlug && { borderColor: colors.accent, backgroundColor: colors.selectedSoft }]}>
-              <Txt variant="caption" color={colors.ink}>{c.emoji} {c.name}</Txt>
+              <IconLabel icon={CATEGORY_ICON[c.slug]} color={readableOn(c.color)} size={15} gap={6}>
+                <Txt variant="caption" color={colors.ink}>{c.name}</Txt>
+              </IconLabel>
             </Pressable>
           ))}
         </View>
@@ -566,7 +568,7 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
 
       {draft.receipt?.date ? (
         <View style={styles.dateChip}>
-          <Ionicons name="calendar-outline" size={14} color={colors.accent as string} />
+          <Ph name="calendar-blank" size={15} color={colors.accent as string} />
           <Txt variant="caption" color={colors.selectedInk}>Tanggal struk: {dayLabel(new Date(receiptDateToIso(draft.receipt.date)))}</Txt>
         </View>
       ) : null}
@@ -590,9 +592,11 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
               {draft.saving && draft.saving === mainIds[w] ? (
                 <ActivityIndicator color={primary ? colors.onInk : c.fg} />
               ) : (
-                <Txt variant="heading" style={{ fontSize: 15 }} color={primary ? colors.onInk : c.deep}>
-                  {w === 'shared' ? '💑 Bersama' : '🔒 Pribadi'}
-                </Txt>
+                <IconLabel icon={w === 'shared' ? 'heart' : 'lock-simple'} weight="fill" size={16} gap={7} color={primary ? colors.onInk : c.deep}>
+                  <Txt variant="heading" style={{ fontSize: 15 }} color={primary ? colors.onInk : c.deep}>
+                    {w === 'shared' ? 'Bersama' : 'Pribadi'}
+                  </Txt>
+                </IconLabel>
               )}
             </Pressable>
           );

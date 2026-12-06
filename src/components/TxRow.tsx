@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CategoryIcon, Ph } from '@/components/Icon';
 import { Txt } from '@/components/ui';
 import { useOffline } from '@/features/offline';
 import { showToast } from '@/features/toast';
@@ -28,8 +28,8 @@ export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName 
   const income = tx.kind === 'income';
   const transfer = tx.category_slug === 'transfer';
   const wc = walletColor(walletType);
-  // Lencana kecil di pojok emoji: siapa yang mencatat (bersama) atau gembok (pribadi)
-  const badge = walletType === 'private' ? '🔒' : author?.avatar_emoji ?? '🙂';
+  // Lencana kecil di pojok ikon: siapa yang mencatat (bersama) atau gembok (pribadi)
+  const badge = author?.avatar_emoji ?? '🙂';
   const who = walletType === 'private' ? 'Pribadi' : isMine ? 'Kamu' : author?.display_name ?? 'Pasangan';
 
   return (
@@ -44,9 +44,11 @@ export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName 
       accessibilityHint={isMine && !transfer ? 'Ketuk untuk mengubah atau menghapus' : 'Ketuk untuk melihat detail'}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
       <View style={[styles.icon, { backgroundColor: cat.color + '24' }]}>
-        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>{cat.emoji}</Text>
+        <CategoryIcon slug={cat.slug} color={cat.color} size={24} />
         <View style={[styles.badge, { backgroundColor: wc.bg }]}>
-          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 11 }}>{badge}</Text>
+          {walletType === 'private'
+            ? <Ph name="lock-simple" size={12} weight="fill" color={colors.privateDeep} />
+            : <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 11 }}>{badge}</Text>}
         </View>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
@@ -61,7 +63,7 @@ export function TxRow({ tx, walletType, author, isMine, onLongPress, walletName 
         </Txt>
         {pending ? (
           <View style={styles.pending}>
-            <Ionicons name="cloud-upload-outline" size={13} color={colors.muted} />
+            <Ph name="cloud-arrow-up" size={14} color={colors.muted} />
             <Txt variant="caption">Menunggu</Txt>
           </View>
         ) : <Txt variant="caption">{timeLabel(new Date(tx.occurred_at))}</Txt>}

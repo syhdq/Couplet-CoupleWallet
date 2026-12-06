@@ -1,15 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Ph, type PhName } from '@/components/Icon';
 import { Txt } from '@/components/ui';
 import { colors, edge, fonts, radius, shadow, space } from '@/theme/tokens';
 
 const KEY = 'couplet.privacyIntro.seen';
 
 const ROWS = [
-  { emoji: '💑', title: 'Dompet Bersama', body: 'Kalian berdua melihat dan mencatat di sini, lengkap dengan siapa yang mencatat.' },
-  { emoji: '🔒', title: 'Dompet Pribadi', body: 'Hanya kamu. Pasanganmu tidak bisa membukanya: aturannya dijaga di database, bukan sekadar disembunyikan di layar.' },
+  { icon: 'heart' as PhName, fg: colors.sharedDeep, title: 'Dompet Bersama', body: 'Kalian berdua melihat dan mencatat di sini, lengkap dengan siapa yang mencatat.' },
+  { icon: 'lock-simple' as PhName, fg: colors.privateDeep, title: 'Dompet Pribadi', body: 'Hanya kamu. Pasanganmu tidak bisa membukanya: aturannya dijaga di database, bukan sekadar disembunyikan di layar.' },
 ];
 
 /**
@@ -38,7 +39,7 @@ export function PrivacyIntro() {
       <Txt variant="heading">Siapa melihat apa</Txt>
       {ROWS.map((r) => (
         <View key={r.title} style={styles.row}>
-          <Text maxFontSizeMultiplier={1.2} style={styles.emoji}>{r.emoji}</Text>
+          <View style={styles.icon}><Ph name={r.icon} size={22} weight="fill" color={r.fg} /></View>
           <View style={{ flex: 1, gap: 2 }}>
             <Txt variant="label" color={colors.ink} style={{ fontFamily: fonts.semibold }}>{r.title}</Txt>
             <Txt variant="caption" color={colors.inkSoft} style={{ lineHeight: 18 }}>{r.body}</Txt>
@@ -59,6 +60,6 @@ const styles = StyleSheet.create({
     ...edge, ...shadow.soft,
   },
   row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  emoji: { fontSize: 22, width: 28, textAlign: 'center' },
+  icon: { width: 28, alignItems: 'center', paddingTop: 1 },
   ok: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: space.sm, marginBottom: -space.sm },
 });

@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
 import {
@@ -7,6 +6,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 
+import { IconLabel, Ph, type PhName } from '@/components/Icon';
 import { flush, useOffline } from '@/features/offline';
 import { colors, isLight, DOCK_GAP, DOCK_HEIGHT, edge, fonts, radius, shadow, space } from '@/theme/tokens';
 
@@ -89,7 +89,7 @@ export function OfflineBanner() {
   return (
     <View style={styles.offline} accessibilityRole="alert" accessibilityLiveRegion="polite">
       {sending ? <ActivityIndicator size="small" color={colors.muted} />
-        : <Ionicons name={offline ? 'cloud-offline-outline' : 'cloud-upload-outline'} size={17} color={colors.inkSoft} />}
+        : <Ph name={offline ? 'cloud-slash' : 'cloud-arrow-up'} size={18} color={colors.inkSoft} />}
       <Txt variant="caption" color={colors.ink} style={{ flex: 1 }}>{text}</Txt>
       {!offline && n > 0 && !sending ? (
         <Pressable onPress={() => void flush()} hitSlop={10} accessibilityRole="button">
@@ -179,7 +179,7 @@ export function Button({ title, variant = 'primary', loading, icon, style, color
 export function BackButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={12} style={styles.back} accessibilityRole="button" accessibilityLabel="Kembali">
-      <Ionicons name="chevron-back" size={22} color={colors.ink as string} />
+      <Ph name="caret-left" size={22} color={colors.ink as string} weight="bold" />
     </Pressable>
   );
 }
@@ -234,7 +234,7 @@ export function MoneyField({ value, onChange, allowNegative, ...rest }: Omit<Tex
 // ───────────────────────── Pills (filter) ───────────────
 export function Pills<T extends string>({
   value, options, onChange,
-}: { value: T; options: { value: T; label: string; tint?: string }[]; onChange: (v: T) => void }) {
+}: { value: T; options: { value: T; label: string; tint?: string; icon?: PhName }[]; onChange: (v: T) => void }) {
   return (
     <View style={styles.pills}>
       {options.map((o) => {
@@ -248,8 +248,11 @@ export function Pills<T extends string>({
             style={[styles.pill, active ? [{ backgroundColor: tint }, styles.pillOn, !o.tint && { borderColor: colors.primaryEdge }] : null]}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}>
-            <Txt variant="label" color={active ? (o.tint ? colors.onInk : colors.onPrimary) : colors.inkSoft}
-              style={active ? { fontFamily: fonts.semibold } : null}>{o.label}</Txt>
+            {(() => {
+              const ink = active ? (o.tint ? colors.onInk : colors.onPrimary) : colors.inkSoft;
+              const label = <Txt variant="label" color={ink} style={active ? { fontFamily: fonts.semibold } : null}>{o.label}</Txt>;
+              return o.icon ? <IconLabel icon={o.icon} color={ink} weight={active ? 'fill' : 'regular'} size={16} gap={6}>{label}</IconLabel> : label;
+            })()}
           </Pressable>
         );
       })}

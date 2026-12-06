@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { CategoryIcon, Glyph, IconLabel, Ph, SpaceIcon, type PhName } from '@/components/Icon';
 import { Button, ErrorText, MoneyField, Screen, SectionTitle, Txt } from '@/components/ui';
 import {
   spaceOf, toastBillPaid, toastBillSkipped, useBills, useDeleteBill, useGoals, usePayBill, useUpdateBill, useWallets, walletLabel,
@@ -45,7 +45,7 @@ export default function Plan() {
       ) : null}
       {bills.error ? <ErrorText onRetry={() => bills.refetch()}>{friendlyError(bills.error)}</ErrorText> : null}
       {bills.isLoading ? <Txt color={colors.muted}>Memuat…</Txt> : list.length === 0 ? (
-        <Empty emoji="🧾" title="Belum ada tagihan rutin"
+        <Empty icon="receipt" title="Belum ada tagihan rutin"
           text="Listrik, internet, cicilan, kos: catat sekali, nanti diingatkan atau dicatat otomatis tiap bulan." />
       ) : (
         <View style={{ gap: space.sm }}>
@@ -60,7 +60,7 @@ export default function Plan() {
       <SectionTitle right={<AddLink label="Target" onPress={() => router.push('/goal-new')} />}>Tabungan</SectionTitle>
       {goals.error ? <ErrorText onRetry={() => goals.refetch()}>{friendlyError(goals.error)}</ErrorText> : null}
       {goals.isLoading ? <Txt color={colors.muted}>Memuat…</Txt> : (goals.data?.goals ?? []).length === 0 ? (
-        <Empty emoji="🎯" title="Belum ada target tabungan"
+        <Empty icon="target" title="Belum ada target tabungan"
           text="Dana darurat, liburan, DP rumah. Setor sedikit-sedikit dan lihat progresnya berdua." />
       ) : (
         <View style={{ gap: space.md }}>
@@ -74,16 +74,16 @@ export default function Plan() {
 function AddLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={10} style={styles.addLink} accessibilityRole="button" accessibilityLabel={`Tambah ${label.toLowerCase()}`}>
-      <Ionicons name="add" size={16} color={colors.accent as string} />
+      <Ph name="plus" size={16} weight="bold" color={colors.accent as string} />
       <Txt variant="label" color={colors.accent}>{label}</Txt>
     </Pressable>
   );
 }
 
-function Empty({ emoji, title, text }: { emoji: string; title: string; text: string }) {
+function Empty({ icon, title, text }: { icon: PhName; title: string; text: string }) {
   return (
     <View style={styles.empty}>
-      <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 28 }}>{emoji}</Text>
+      <View style={styles.emptyIcon}><Ph name={icon} size={26} color={colors.accent as string} /></View>
       <Txt variant="heading">{title}</Txt>
       <Txt variant="caption" style={{ textAlign: 'center', lineHeight: 18 }}>{text}</Txt>
     </View>
@@ -132,26 +132,27 @@ function BillRow({ bill, walletName, space: walletSpace, focus }: {
       style={[styles.bill, late && { borderColor: 'rgba(239,122,106,0.45)' }]}>
       <View style={styles.billTop}>
         <View style={[styles.billIcon, { backgroundColor: cat.color + '24' }]}>
-          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 20 }}>{cat.emoji}</Text>
+          <CategoryIcon slug={cat.slug} color={cat.color} size={22} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Txt variant="heading" numberOfLines={1}>{bill.name}</Txt>
-          <Txt variant="caption" numberOfLines={1}>
-            Tgl {bill.day_of_month}, {walletName}{walletSpace === 'private' ? ' 🔒' : ''}
-          </Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Txt variant="caption" numberOfLines={1} style={{ flexShrink: 1 }}>Tgl {bill.day_of_month}, {walletName}</Txt>
+            {walletSpace === 'private' ? <SpaceIcon type="private" size={12} /> : null}
+          </View>
         </View>
         <View style={{ alignItems: 'flex-end', gap: 2 }}>
           <Txt variant="amount">{formatRupiah(bill.amount)}</Txt>
           <View style={styles.due}>
             {late || dueSoon ? (
-              <Ionicons name={late ? 'alert-circle' : 'time-outline'} size={13} color={(late ? colors.danger : colors.inkSoft) as string} />
+              <Ph name={late ? 'warning-circle' : 'clock'} size={14} weight={late ? 'fill' : 'regular'} color={(late ? colors.danger : colors.inkSoft) as string} />
             ) : null}
             <Txt variant="caption" color={late ? colors.danger : dueSoon ? colors.inkSoft : colors.muted}>
               {bill.auto_record ? `Otomatis, ${dueLabel(bill.next_due).toLowerCase()}` : dueLabel(bill.next_due)}
             </Txt>
           </View>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted as string} />
+        <Ph name={open ? 'caret-up' : 'caret-down'} size={18} color={colors.muted as string} />
       </View>
       {open ? (
         <View style={{ gap: space.sm }}>
@@ -163,10 +164,10 @@ function BillRow({ bill, walletName, space: walletSpace, focus }: {
             Tercatat sebagai pengeluaran, jatuh tempo berikutnya {next.getDate()} {monthLabel(next)}.
           </Txt>
           <View style={styles.billActions}>
-            <BillAction icon="play-skip-forward-outline" label="Lewati bulan ini" onPress={skip} />
-            <BillAction icon={bill.auto_record ? 'flash-off-outline' : 'flash-outline'}
+            <BillAction icon="skip-forward" label="Lewati bulan ini" onPress={skip} />
+            <BillAction icon={bill.auto_record ? 'lightning-slash' : 'lightning'}
               label={bill.auto_record ? 'Matikan otomatis' : 'Catat otomatis'} onPress={toggleAuto} />
-            <BillAction icon="trash-outline" label="Hapus" danger onPress={remove} />
+            <BillAction icon="trash" label="Hapus" danger onPress={remove} />
           </View>
           <ErrorText>{update.error ? friendlyError(update.error) : del.error ? friendlyError(del.error) : null}</ErrorText>
         </View>
@@ -176,13 +177,13 @@ function BillRow({ bill, walletName, space: walletSpace, focus }: {
 }
 
 function BillAction({ icon, label, danger, onPress }: {
-  icon: React.ComponentProps<typeof Ionicons>['name']; label: string; danger?: boolean; onPress: () => void;
+  icon: PhName; label: string; danger?: boolean; onPress: () => void;
 }) {
   const c = (danger ? colors.danger : colors.inkSoft) as string;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
       style={({ pressed }) => [styles.billAction, pressed && { opacity: 0.6 }]}>
-      <Ionicons name={icon} size={16} color={c} />
+      <Ph name={icon} size={17} color={c} />
       <Txt variant="label" color={c} numberOfLines={1}>{label}</Txt>
     </Pressable>
   );
@@ -198,10 +199,12 @@ function GoalCard({ goal, saved }: { goal: Goal; saved: number }) {
       accessibilityRole="button" accessibilityLabel={`${goal.name}, ${Math.round(pct * 100)} persen`}
       style={({ pressed }) => [styles.goal, pressed && { borderColor: wc.fg }]}>
       <View style={styles.billTop}>
-        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 26 }}>{goal.emoji}</Text>
+        <View style={[styles.goalIcon, { backgroundColor: wc.bg }]}><Glyph value={goal.emoji} size={24} color={wc.deep} /></View>
         <View style={{ flex: 1 }}>
           <Txt variant="heading" numberOfLines={1}>{goal.name}</Txt>
-          <Txt variant="caption">{goal.type === 'shared' ? '💑 Tabungan bersama' : '🔒 Tabungan pribadi'}</Txt>
+          <IconLabel icon={goal.type === 'shared' ? 'heart' : 'lock-simple'} weight="fill" size={12} gap={5} color={wc.deep}>
+            <Txt variant="caption">{goal.type === 'shared' ? 'Tabungan bersama' : 'Tabungan pribadi'}</Txt>
+          </IconLabel>
         </View>
         <Txt variant="subtitle" color={done ? colors.success : wc.deep}>{Math.floor(pct * 100)}%</Txt>
       </View>
@@ -213,7 +216,7 @@ function GoalCard({ goal, saved }: { goal: Goal; saved: number }) {
           {formatCompact(saved)} <Txt variant="label">dari {formatCompact(goal.target)}</Txt>
         </Txt>
         <Txt variant="caption">
-          {done ? 'Tercapai 🎉' : need !== null && goal.target_date
+          {done ? 'Tercapai' : need !== null && goal.target_date
             ? `${formatCompact(need)}/bulan sampai ${monthLabel(fromYmd(goal.target_date))}`
             : `Kurang ${formatCompact(goal.target - saved)}`}
         </Txt>
@@ -239,6 +242,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12,
     borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border,
   },
+  emptyIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: colors.selectedSoft, alignItems: 'center', justifyContent: 'center' },
+  goalIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   billIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   goal: {
     gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1,

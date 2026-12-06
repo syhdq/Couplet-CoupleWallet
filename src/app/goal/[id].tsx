@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Glyph, IconLabel, Ph } from '@/components/Icon';
 import { BackButton, Button, Divider, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
 import { useAddGoalEntry, useCouple, useDeleteGoal, useDeleteGoalEntry, useGoals, useUpdateGoal } from '@/features/data';
 import { confirmAction as ask } from '@/features/dialogs';
@@ -63,11 +63,13 @@ export default function GoalDetail() {
     <Screen>
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
-        <Txt variant="caption" style={{ flex: 1 }}>{goal.type === 'shared' ? '💑 Tabungan bersama' : '🔒 Tabungan pribadi'}</Txt>
+        <IconLabel icon={goal.type === 'shared' ? 'heart' : 'lock-simple'} weight="fill" size={13} gap={6} color={wc.deep} style={{ flex: 1 }}>
+          <Txt variant="caption">{goal.type === 'shared' ? 'Tabungan bersama' : 'Tabungan pribadi'}</Txt>
+        </IconLabel>
       </View>
 
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
-        <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 44 }}>{goal.emoji}</Text>
+        <View style={[styles.hero, { backgroundColor: wc.bg }]}><Glyph value={goal.emoji} size={34} color={wc.deep} /></View>
         <Txt variant="title">{goal.name}</Txt>
         <Txt variant="display" color={done ? colors.success : colors.ink}>{formatRupiah(saved)}</Txt>
         <Txt variant="body" color={colors.inkSoft}>
@@ -78,7 +80,7 @@ export default function GoalDetail() {
         <View style={[styles.fill, { width: `${pct * 100}%`, backgroundColor: done ? colors.success : wc.fg }]} />
       </View>
       <Txt variant="caption" style={{ fontSize: 13 }}>
-        {done ? 'Target tercapai. Selamat! 🎉'
+        {done ? 'Target tercapai. Selamat!'
           : need ? `Sisihkan ${formatRupiah(need)} per bulan supaya tepat waktu.`
             : `Kurang ${formatRupiah(goal.target - saved)} lagi.`}
       </Txt>
@@ -121,7 +123,7 @@ export default function GoalDetail() {
                   <Pressable hitSlop={4} style={styles.entryDel} accessibilityRole="button"
                     accessibilityLabel={`Hapus catatan ${formatRupiah(Math.abs(e.amount))}`}
                     onPress={() => ask('Hapus catatan?', formatRupiah(Math.abs(e.amount)), 'Hapus', () => delEntry.mutate(e.id))}>
-                    <Ionicons name="trash-outline" size={18} color={colors.muted as string} />
+                    <Ph name="trash" size={19} color={colors.muted as string} />
                   </Pressable>
                 ) : null}
               </View>
@@ -147,6 +149,7 @@ export default function GoalDetail() {
 }
 
 const styles = StyleSheet.create({
+  hero: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   track: { height: 12, borderRadius: radius.pill, backgroundColor: colors.track, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill },

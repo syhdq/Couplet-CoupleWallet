@@ -1,4 +1,4 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { Ph } from '@/components/Icon';
 import { StyleSheet, View } from 'react-native';
 
 import { Txt } from '@/components/ui';
@@ -18,7 +18,7 @@ export function AmountWarning({ amount, slug, kind, ignoreId }: {
   if (!msg) return null;
   return (
     <View style={styles.row} accessibilityLiveRegion="polite">
-      <Ionicons name="alert-circle" size={15} color={colors.danger} style={{ marginTop: 1 }} />
+      <View style={{ marginTop: 1 }}><Ph name="warning-circle" size={16} weight="fill" color={colors.danger as string} /></View>
       <Txt variant="caption" color={colors.ink} style={{ flex: 1 }}>{msg}</Txt>
     </View>
   );

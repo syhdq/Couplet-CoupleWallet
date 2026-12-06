@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ProviderIcon, readableOn } from '@/components/Icon';
 import { BackButton, Button, ErrorText, Field, MoneyField, Pills, Screen, Txt } from '@/components/ui';
 import { useCouple, useCreateWallet } from '@/features/data';
 import { friendlyError, isRetryable } from '@/features/errors';
@@ -55,8 +56,9 @@ export default function NewWallet() {
             <Pressable key={p.id} onPress={() => pick(p.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}
               accessibilityLabel={p.name}
               style={[styles.tile, on && { borderColor: colors.accent, backgroundColor: colors.selectedSoft }]}>
-              <View style={[styles.dot, { backgroundColor: p.color }]} />
-              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 22 }}>{p.emoji}</Text>
+              <View style={[styles.badge, { backgroundColor: p.color + '2E' }]}>
+                <ProviderIcon provider={p.id} size={22} weight="fill" color={readableOn(p.color)} />
+              </View>
               <Txt variant="caption" numberOfLines={1} color={on ? colors.selectedInk : colors.inkSoft}
                 style={{ fontFamily: fonts.semibold }}>{p.name}</Txt>
             </Pressable>
@@ -77,8 +79,8 @@ export default function NewWallet() {
           value={type}
           onChange={setType}
           options={[
-            { value: 'private', label: '🔒 Hanya aku' },
-            { value: 'shared', label: '💑 Kami berdua' },
+            { value: 'private', label: 'Hanya aku', icon: 'lock-simple' },
+            { value: 'shared', label: 'Kami berdua', icon: 'heart' },
           ]}
         />
         <Txt variant="caption" style={{ fontSize: 13, lineHeight: 19 }}>
@@ -103,5 +105,5 @@ const styles = StyleSheet.create({
     width: '23%', flexGrow: 1, height: 84, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
     backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4,
   },
-  dot: { position: 'absolute', top: 8, right: 8, width: 6, height: 6, borderRadius: 3 },
+  badge: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
 });

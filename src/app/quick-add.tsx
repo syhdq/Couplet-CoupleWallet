@@ -505,10 +505,7 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
           <Pressable onPress={() => setPickCategory((v) => !v)} hitSlop={6} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
             <Txt variant="caption" color={colors.accent} numberOfLines={1} style={{ flexShrink: 0 }}>{cat.name} ▾</Txt>
             {draft.aiLoading ? (
-              <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', flexShrink: 1, minWidth: 0 }}>
-                <ActivityIndicator size="small" color={colors.muted} />
-                <Txt variant="caption" numberOfLines={1} style={{ flexShrink: 1 }}>Membaca…</Txt>
-              </View>
+              <ActivityIndicator size="small" color={colors.muted} accessibilityLabel={draft.receipt ? 'Membaca struk' : 'AI sedang membaca'} />
             ) : null}
           </Pressable>
         </View>
@@ -546,7 +543,7 @@ function DraftCard({ draft, defaultWallet, extras, balances, mainIds, onChange, 
             value={parsed.amount ? String(parsed.amount) : ''}
             onChangeText={(t) => onChange({ amount: digitsToNumber(t) || null, assumedThousands: false })}
             onBlur={() => setEditAmount(false)}
-            placeholder="Berapa?"
+            placeholder={draft.aiLoading ? 'Membaca…' : 'Berapa?'}
             placeholderTextColor={colors.muted}
             style={styles.amountInput}
           />
